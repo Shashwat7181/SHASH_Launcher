@@ -203,12 +203,15 @@ class SoftwareUpdateManager private constructor(context: Context) {
     }
 
     private fun fetchUpdate(): LauncherUpdate {
-        val connection = URL(VERSION_URL).openConnection() as HttpURLConnection
+        val connection = URL("$VERSION_URL?t=${System.currentTimeMillis()}")
+            .openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = NETWORK_TIMEOUT_MS
             connection.readTimeout = NETWORK_TIMEOUT_MS
             connection.requestMethod = "GET"
             connection.setRequestProperty("Accept", "application/json")
+            connection.setRequestProperty("Cache-Control", "no-cache, no-store")
+            connection.setRequestProperty("Pragma", "no-cache")
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
                 throw IOException("Update check returned HTTP ${connection.responseCode}")
             }

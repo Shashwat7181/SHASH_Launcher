@@ -73,6 +73,7 @@ import app.lawnchair.wallpaper.CustomHomeWallpaper
 import app.lawnchair.views.HomeBackdropView
 import app.lawnchair.views.LawnchairFloatingSurfaceView
 import coil.load
+import coil.request.Precision
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.BaseActivity
 import com.android.launcher3.BubbleTextView
@@ -216,7 +217,7 @@ class LawnchairLauncher : QuickstepLauncher() {
         super.onCreate(savedInstanceState)
         val remoteAdminManager = RemoteAdminManager.getInstance(this)
         findViewById<Button>(R.id.admin_sync_unlock_button)?.setOnClickListener {
-            remoteAdminManager.refresh(forceFresh = true)
+            remoteAdminManager.refresh()
         }
         findViewById<Button>(R.id.admin_pin_override_button)?.setOnClickListener {
             showAdminPinOverrideDialog(remoteAdminManager)
@@ -247,7 +248,7 @@ class LawnchairLauncher : QuickstepLauncher() {
                                 while (remoteAdminManager.state.value.isMaintenanceLocked) {
                                     delay(MAINTENANCE_RECHECK_INTERVAL_MS)
                                     if (remoteAdminManager.state.value.isMaintenanceLocked) {
-                                        remoteAdminManager.refresh(forceFresh = true).join()
+                                        remoteAdminManager.refresh().join()
                                     }
                                 }
                             }
@@ -655,11 +656,13 @@ class LawnchairLauncher : QuickstepLauncher() {
         }
 
         customWallpaperUri = uriString
+        wallpaperView.scaleType = ImageView.ScaleType.CENTER_CROP
         wallpaperView.setImageDrawable(null)
         wallpaperView.setBackgroundColor(Color.BLACK)
         wallpaperView.visibility = if (showWallpaper) View.VISIBLE else View.GONE
         wallpaperView.load(uri) {
             crossfade(false)
+            precision(Precision.EXACT)
             listener(
                 onError = { _, result ->
                     Log.e("LawnchairLauncher", "Could not load custom home wallpaper", result.throwable)

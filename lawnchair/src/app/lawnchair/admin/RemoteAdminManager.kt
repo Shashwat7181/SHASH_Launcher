@@ -63,11 +63,11 @@ class RemoteAdminManager private constructor(context: Context) {
 
     val state: StateFlow<RemoteAdminState> = mutableState.asStateFlow()
 
-    fun refresh(forceFresh: Boolean = false): Job = scope.launch {
+    fun refresh(): Job = scope.launch {
         if (!syncInProgress.compareAndSet(false, true)) return@launch
         mutableState.value = mutableState.value.copy(isSyncing = true, syncError = null)
         try {
-            val remoteConfig = fetchConfig(forceFresh)
+            val remoteConfig = fetchConfig()
             val forcedUri = when {
                 remoteConfig.forceWallpaperUrl.isBlank() -> {
                     deleteCachedWallpaper()
@@ -143,22 +143,16 @@ class RemoteAdminManager private constructor(context: Context) {
         )
     }
 
-    private fun fetchConfig(forceFresh: Boolean): RemoteAdminState {
-        val configUrl = if (forceFresh) {
-            "$CONFIG_URL?t=${System.currentTimeMillis()}"
-        } else {
-            CONFIG_URL
-        }
-        val connection = URL(configUrl).openConnection() as HttpURLConnection
+    private fun fetchConfig(): RemoteAdminState {
+        val connection = URL("$CONFIG_URL?t=${System.currentTimeMillis()}")
+            .openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = NETWORK_TIMEOUT_MS
             connection.readTimeout = NETWORK_TIMEOUT_MS
             connection.requestMethod = "GET"
             connection.setRequestProperty("Accept", "application/json")
-            if (forceFresh) {
-                connection.setRequestProperty("Cache-Control", "no-cache, no-store")
-                connection.setRequestProperty("Pragma", "no-cache")
-            }
+            connection.setRequestProperty("Cache-Control", "no-cache, no-store")
+            connection.setRequestProperty("Pragma", "no-cache")
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
                 throw IOException("Admin config request returned HTTP ${connection.responseCode}")
             }
