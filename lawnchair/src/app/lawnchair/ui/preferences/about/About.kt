@@ -221,4 +221,4 @@ fun About(
 }
 
 private const val SOURCE_LICENSE_ASSET = "source_license.txt"
-private const val WEBSITE = "https://shashwat-mishra.ai.studio"
+private const val WEBSITE = "https://shashwatmishra.ai.studio"

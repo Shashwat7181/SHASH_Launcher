@@ -42,7 +42,7 @@ import com.android.launcher3.BuildConfig
 import com.android.launcher3.R
 
 private const val TAG = "SoftwareUpdateScreen"
-private const val WEBSITE_URL = "https://shashwat-mishra.ai.studio"
+private const val WEBSITE_URL = "https://shashwatmishra.ai.studio"
 
 @Composable
 fun SoftwareUpdatePreferences(
