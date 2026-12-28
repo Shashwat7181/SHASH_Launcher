@@ -18,19 +18,24 @@ package app.lawnchair
 
 import android.animation.AnimatorSet
 import android.app.ActivityOptions
+import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.os.Bundle
+import android.text.InputType
 import android.util.Log
 import android.util.Pair
 import android.view.Display
 import android.view.View
 import android.view.ViewTreeObserver
+import android.widget.Button
+import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
+import android.widget.Toast
 import android.window.SplashScreen
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -106,11 +111,16 @@ import com.kieronquinn.app.smartspacer.sdk.client.SmartspacerClient
 import com.patrykmichalik.opto.core.onEach
 import dev.kdrag0n.monet.theme.ColorScheme
 import java.util.stream.Stream
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+
+private const val MAINTENANCE_RECHECK_INTERVAL_MS = 15_000L
 
 class LawnchairLauncher : QuickstepLauncher() {
     private val defaultOverlay by unsafeLazy { OverlayCallbackImpl(this) }
@@ -204,14 +214,44 @@ class LawnchairLauncher : QuickstepLauncher() {
     override fun onCreate(savedInstanceState: Bundle?) {
         layoutInflater.factory2 = LawnchairLayoutFactory(this)
         super.onCreate(savedInstanceState)
+        val remoteAdminManager = RemoteAdminManager.getInstance(this)
+        findViewById<Button>(R.id.admin_sync_unlock_button)?.setOnClickListener {
+            remoteAdminManager.refresh(forceFresh = true)
+        }
+        findViewById<Button>(R.id.admin_pin_override_button)?.setOnClickListener {
+            showAdminPinOverrideDialog(remoteAdminManager)
+        }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                RemoteAdminManager.getInstance(this@LawnchairLauncher).state.collect { state ->
-                    findViewById<View>(R.id.admin_maintenance_overlay)?.visibility =
-                        if (state.maintenanceLock) View.VISIBLE else View.GONE
-                    findViewById<TextView>(R.id.admin_maintenance_message)?.text =
-                        state.adminNotice.ifBlank { getString(R.string.admin_maintenance_message) }
-                    refreshCustomHomeWallpaper()
+                launch {
+                    remoteAdminManager.state.collect { state ->
+                        findViewById<View>(R.id.admin_maintenance_overlay)?.visibility =
+                            if (state.isMaintenanceLocked) View.VISIBLE else View.GONE
+                        findViewById<TextView>(R.id.admin_maintenance_message)?.text =
+                            state.syncError ?: state.adminNotice.ifBlank {
+                                getString(R.string.admin_maintenance_message)
+                            }
+                        findViewById<Button>(R.id.admin_sync_unlock_button)?.apply {
+                            isEnabled = !state.isSyncing
+                            setText(if (state.isSyncing) R.string.admin_syncing else R.string.admin_sync_check_unlock)
+                        }
+                        refreshCustomHomeWallpaper()
+                    }
+                }
+                launch {
+                    remoteAdminManager.state
+                        .map { it.isMaintenanceLocked }
+                        .distinctUntilChanged()
+                        .collectLatest { isLocked ->
+                            if (isLocked) {
+                                while (remoteAdminManager.state.value.isMaintenanceLocked) {
+                                    delay(MAINTENANCE_RECHECK_INTERVAL_MS)
+                                    if (remoteAdminManager.state.value.isMaintenanceLocked) {
+                                        remoteAdminManager.refresh(forceFresh = true).join()
+                                    }
+                                }
+                            }
+                        }
                 }
             }
         }
@@ -240,6 +280,7 @@ class LawnchairLauncher : QuickstepLauncher() {
                 // The compositor no longer needs to blur the home wallpaper, or needs to again.
                 depthController.reapplyBlur()
             }
+
             launcher.stateManager.addStateListener(homeBackdropStateListener)
             // A state restored in super.onCreate() (such as recents) wasn't seen by the listener.
             backdropView?.setShown(!launcher.stateManager.state.isRecentsViewVisible, animate = false)
@@ -543,6 +584,23 @@ class LawnchairLauncher : QuickstepLauncher() {
         // Nothing reports the end of this animation, so the callbacks run when the launcher is back.
         addEventCallback(EVENT_RESUMED, callback::executeAllAndDestroy)
         return ActivityOptionsWrapper(options, callback)
+    }
+
+    private fun showAdminPinOverrideDialog(remoteAdminManager: RemoteAdminManager) {
+        val pinInput = EditText(this).apply {
+            hint = getString(R.string.admin_pin_hint)
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.admin_pin_title)
+            .setView(pinInput)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.admin_pin_unlock) { _, _ ->
+                if (!remoteAdminManager.unlockWithAdminPin(pinInput.text.toString())) {
+                    Toast.makeText(this, R.string.admin_pin_invalid, Toast.LENGTH_SHORT).show()
+                }
+            }
+            .show()
     }
 
     override fun onResume() {

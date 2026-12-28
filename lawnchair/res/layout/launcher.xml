@@ -114,25 +114,41 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
 
-        <FrameLayout
+        <LinearLayout
             android:id="@+id/admin_maintenance_overlay"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:background="#F0000000"
             android:clickable="true"
             android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="32dp"
             android:visibility="gone">
 
             <TextView
                 android:id="@+id/admin_maintenance_message"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
+                android:layout_height="wrap_content"
                 android:gravity="center"
-                android:padding="32dp"
+                android:paddingBottom="24dp"
                 android:text="@string/admin_maintenance_message"
                 android:textColor="@android:color/white"
                 android:textSize="20sp" />
-        </FrameLayout>
+
+            <Button
+                android:id="@+id/admin_sync_unlock_button"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/admin_sync_check_unlock" />
+
+            <Button
+                android:id="@+id/admin_pin_override_button"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/admin_pin_override" />
+        </LinearLayout>
 
     </com.android.launcher3.dragndrop.DragLayer>
 

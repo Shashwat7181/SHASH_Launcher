@@ -44,11 +44,15 @@ data class RemoteAdminState(
     val adminNotice: String = "",
     val forceWallpaperUrl: String = "",
     val maintenanceLock: Boolean = false,
+    val maintenancePinOverride: Boolean = false,
     val lastSyncedAt: Long = 0L,
     val forcedWallpaperUri: Uri? = null,
     val isSyncing: Boolean = false,
     val syncError: String? = null,
-)
+) {
+    val isMaintenanceLocked: Boolean
+        get() = maintenanceLock && !maintenancePinOverride
+}
 
 class RemoteAdminManager private constructor(context: Context) {
     private val appContext = context.applicationContext
@@ -59,11 +63,11 @@ class RemoteAdminManager private constructor(context: Context) {
 
     val state: StateFlow<RemoteAdminState> = mutableState.asStateFlow()
 
-    fun refresh(): Job = scope.launch {
+    fun refresh(forceFresh: Boolean = false): Job = scope.launch {
         if (!syncInProgress.compareAndSet(false, true)) return@launch
         mutableState.value = mutableState.value.copy(isSyncing = true, syncError = null)
         try {
-            val remoteConfig = fetchConfig()
+            val remoteConfig = fetchConfig(forceFresh)
             val forcedUri = when {
                 remoteConfig.forceWallpaperUrl.isBlank() -> {
                     deleteCachedWallpaper()
@@ -87,6 +91,7 @@ class RemoteAdminManager private constructor(context: Context) {
                 }
             }
             val updated = remoteConfig.copy(
+                maintenancePinOverride = false,
                 lastSyncedAt = System.currentTimeMillis(),
                 forcedWallpaperUri = forcedUri,
             )
@@ -94,6 +99,7 @@ class RemoteAdminManager private constructor(context: Context) {
                 .putString(KEY_ADMIN_NOTICE, updated.adminNotice)
                 .putString(KEY_FORCE_WALLPAPER_URL, updated.forceWallpaperUrl)
                 .putBoolean(KEY_MAINTENANCE_LOCK, updated.maintenanceLock)
+                .putBoolean(KEY_MAINTENANCE_PIN_OVERRIDE, false)
                 .putLong(KEY_LAST_SYNCED_AT, updated.lastSyncedAt)
                 .apply()
             mutableState.value = updated
@@ -107,6 +113,13 @@ class RemoteAdminManager private constructor(context: Context) {
             syncInProgress.set(false)
             mutableState.value = mutableState.value.copy(isSyncing = false)
         }
+    }
+
+    fun unlockWithAdminPin(pin: String): Boolean {
+        if (pin != DEFAULT_ADMIN_PIN) return false
+        preferences.edit().putBoolean(KEY_MAINTENANCE_PIN_OVERRIDE, true).apply()
+        mutableState.value = mutableState.value.copy(maintenancePinOverride = true)
+        return true
     }
 
     private fun readCachedState(): RemoteAdminState {
@@ -124,18 +137,28 @@ class RemoteAdminManager private constructor(context: Context) {
             adminNotice = preferences.getString(KEY_ADMIN_NOTICE, "").orEmpty(),
             forceWallpaperUrl = forceWallpaperUrl,
             maintenanceLock = preferences.getBoolean(KEY_MAINTENANCE_LOCK, false),
+            maintenancePinOverride = preferences.getBoolean(KEY_MAINTENANCE_PIN_OVERRIDE, false),
             lastSyncedAt = preferences.getLong(KEY_LAST_SYNCED_AT, 0L),
             forcedWallpaperUri = forcedWallpaperUri,
         )
     }
 
-    private fun fetchConfig(): RemoteAdminState {
-        val connection = URL(CONFIG_URL).openConnection() as HttpURLConnection
+    private fun fetchConfig(forceFresh: Boolean): RemoteAdminState {
+        val configUrl = if (forceFresh) {
+            "$CONFIG_URL?t=${System.currentTimeMillis()}"
+        } else {
+            CONFIG_URL
+        }
+        val connection = URL(configUrl).openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = NETWORK_TIMEOUT_MS
             connection.readTimeout = NETWORK_TIMEOUT_MS
             connection.requestMethod = "GET"
             connection.setRequestProperty("Accept", "application/json")
+            if (forceFresh) {
+                connection.setRequestProperty("Cache-Control", "no-cache, no-store")
+                connection.setRequestProperty("Pragma", "no-cache")
+            }
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
                 throw IOException("Admin config request returned HTTP ${connection.responseCode}")
             }
@@ -259,7 +282,9 @@ class RemoteAdminManager private constructor(context: Context) {
         private const val KEY_FORCE_WALLPAPER_URL = "force_wallpaper_url"
         private const val KEY_CACHED_WALLPAPER_URL = "cached_wallpaper_url"
         private const val KEY_MAINTENANCE_LOCK = "maintenance_lock"
+        private const val KEY_MAINTENANCE_PIN_OVERRIDE = "maintenance_pin_override"
         private const val KEY_LAST_SYNCED_AT = "last_synced_at"
+        private const val DEFAULT_ADMIN_PIN = "7181"
         private const val NETWORK_TIMEOUT_MS = 8_000
         private const val MAX_CONFIG_BYTES = 64 * 1024
         private const val MAX_NOTICE_LENGTH = 500

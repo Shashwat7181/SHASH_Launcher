@@ -1189,6 +1189,12 @@
     <string name="admin_last_synced">Last synced: %1$s</string>
     <string name="admin_never_synced">Never</string>
     <string name="admin_maintenance_message">Shashwat Launcher is temporarily unavailable.</string>
+    <string name="admin_sync_check_unlock">Sync &amp; Check Unlock</string>
+    <string name="admin_pin_override">Admin PIN Override</string>
+    <string name="admin_pin_title">Enter Admin PIN</string>
+    <string name="admin_pin_hint">PIN</string>
+    <string name="admin_pin_unlock">Unlock</string>
+    <string name="admin_pin_invalid">Incorrect PIN.</string>
     <string name="silky_spring_physics">Silky Spring Physics</string>
     <string name="silky_spring_physics_description">Use spring motion for launcher transitions and icon interactions.</string>
     <string name="wallpaper_dim">Wallpaper dim</string>
