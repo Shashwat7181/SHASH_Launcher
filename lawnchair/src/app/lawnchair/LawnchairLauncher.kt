@@ -73,7 +73,7 @@ import app.lawnchair.wallpaper.CustomHomeWallpaper
 import app.lawnchair.views.HomeBackdropView
 import app.lawnchair.views.LawnchairFloatingSurfaceView
 import coil.load
-import coil.request.Precision
+import coil.size.Precision
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.BaseActivity
 import com.android.launcher3.BubbleTextView
