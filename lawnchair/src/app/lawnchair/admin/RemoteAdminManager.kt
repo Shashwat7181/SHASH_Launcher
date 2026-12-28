@@ -144,11 +144,26 @@ class RemoteAdminManager private constructor(context: Context) {
     }
 
     private fun fetchConfig(): RemoteAdminState {
-        val connection = URL("$CONFIG_URL?t=${System.currentTimeMillis()}")
+        return try {
+            fetchConfigFrom(BACKEND_CONFIG_URL)
+        } catch (primaryException: Exception) {
+            Log.w(TAG, "Launcher backend admin config unavailable; using GitHub fallback", primaryException)
+            try {
+                fetchConfigFrom(GITHUB_CONFIG_URL)
+            } catch (fallbackException: Exception) {
+                fallbackException.addSuppressed(primaryException)
+                throw fallbackException
+            }
+        }
+    }
+
+    private fun fetchConfigFrom(baseUrl: String): RemoteAdminState {
+        val connection = URL("$baseUrl?t=${System.currentTimeMillis()}")
             .openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = NETWORK_TIMEOUT_MS
             connection.readTimeout = NETWORK_TIMEOUT_MS
+            connection.useCaches = false
             connection.requestMethod = "GET"
             connection.setRequestProperty("Accept", "application/json")
             connection.setRequestProperty("Cache-Control", "no-cache, no-store")
@@ -158,9 +173,15 @@ class RemoteAdminManager private constructor(context: Context) {
             }
             val json = JSONObject(connection.inputStream.use { readLimited(it, MAX_CONFIG_BYTES) })
             return RemoteAdminState(
-                adminNotice = json.optString("adminNotice").trim().take(MAX_NOTICE_LENGTH),
-                forceWallpaperUrl = json.optString("forceWallpaperUrl").trim(),
-                maintenanceLock = json.optBoolean("maintenanceLock", false),
+                adminNotice = json.optString("adminNotice", json.optString("admin_notice"))
+                    .trim()
+                    .take(MAX_NOTICE_LENGTH),
+                forceWallpaperUrl = json.optString("forceWallpaperUrl", json.optString("force_wallpaper_url"))
+                    .trim(),
+                maintenanceLock = json.optBoolean(
+                    "maintenanceLock",
+                    json.optBoolean("maintenance_lock", false),
+                ),
             )
         } finally {
             connection.disconnect()
@@ -268,7 +289,9 @@ class RemoteAdminManager private constructor(context: Context) {
 
     companion object {
         private const val TAG = "RemoteAdminManager"
-        private const val CONFIG_URL =
+        private const val BACKEND_CONFIG_URL =
+            "https://django-backened-portfolio.onrender.com/api/launcher/config/"
+        private const val GITHUB_CONFIG_URL =
             "https://raw.githubusercontent.com/Shashwat7181/SHASH_Launcher/main/admin/admin_config.json"
         private const val PREFERENCES_NAME = "remote_admin_config"
         private const val WALLPAPER_FILE_NAME = "admin-home-wallpaper"
@@ -279,7 +302,7 @@ class RemoteAdminManager private constructor(context: Context) {
         private const val KEY_MAINTENANCE_PIN_OVERRIDE = "maintenance_pin_override"
         private const val KEY_LAST_SYNCED_AT = "last_synced_at"
         private const val DEFAULT_ADMIN_PIN = "7181"
-        private const val NETWORK_TIMEOUT_MS = 8_000
+        private const val NETWORK_TIMEOUT_MS = 5_000
         private const val MAX_CONFIG_BYTES = 64 * 1024
         private const val MAX_NOTICE_LENGTH = 500
         private const val MAX_WALLPAPER_BYTES = 20L * 1024L * 1024L

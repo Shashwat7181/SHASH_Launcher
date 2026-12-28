@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.lawnchair.admin.LauncherTelemetry
 import app.lawnchair.admin.RemoteAdminManager
 import app.lawnchair.preferences.PreferenceAdapter
 import app.lawnchair.preferences.getAdapter
@@ -114,7 +115,10 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
                 } else {
                     stringResource(R.string.admin_sync_now)
                 },
-                onClick = { adminManager.refresh() },
+                onClick = {
+                    adminManager.refresh()
+                    LauncherTelemetry.ping(context)
+                },
             )
         }
         ExpandAndShrink(visible = prefs2.enableFontSelection.asState().value) {

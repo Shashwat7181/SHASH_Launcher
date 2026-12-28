@@ -22,6 +22,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Environment
 import android.provider.Settings
+import android.util.Log
 import androidx.core.content.FileProvider
 import androidx.core.content.getSystemService
 import androidx.core.content.pm.PackageInfoCompat
@@ -203,11 +204,26 @@ class SoftwareUpdateManager private constructor(context: Context) {
     }
 
     private fun fetchUpdate(): LauncherUpdate {
-        val connection = URL("$VERSION_URL?t=${System.currentTimeMillis()}")
+        return try {
+            fetchUpdateFrom(BACKEND_UPDATE_URL)
+        } catch (primaryException: Exception) {
+            Log.w(TAG, "Launcher backend update feed unavailable; using GitHub fallback", primaryException)
+            try {
+                fetchUpdateFrom(GITHUB_VERSION_URL)
+            } catch (fallbackException: Exception) {
+                fallbackException.addSuppressed(primaryException)
+                throw fallbackException
+            }
+        }
+    }
+
+    private fun fetchUpdateFrom(baseUrl: String): LauncherUpdate {
+        val connection = URL("$baseUrl?t=${System.currentTimeMillis()}")
             .openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = NETWORK_TIMEOUT_MS
             connection.readTimeout = NETWORK_TIMEOUT_MS
+            connection.useCaches = false
             connection.requestMethod = "GET"
             connection.setRequestProperty("Accept", "application/json")
             connection.setRequestProperty("Cache-Control", "no-cache, no-store")
@@ -216,13 +232,14 @@ class SoftwareUpdateManager private constructor(context: Context) {
                 throw IOException("Update check returned HTTP ${connection.responseCode}")
             }
             val json = JSONObject(connection.inputStream.use { readLimited(it, MAX_VERSION_JSON_BYTES) })
-            val versionCode = json.getLong("versionCode")
+            val versionCode = json.optLong("versionCode", json.optLong("version_code", -1L))
             if (versionCode < 1L) throw IOException("Update feed has an invalid versionCode")
             return LauncherUpdate(
                 versionCode = versionCode,
-                versionName = json.optString("versionName", versionCode.toString()).take(MAX_VERSION_NAME_LENGTH),
+                versionName = json.optString("versionName", json.optString("version_name", versionCode.toString()))
+                    .take(MAX_VERSION_NAME_LENGTH),
                 changelog = json.optString("changelog").take(MAX_CHANGELOG_LENGTH),
-                apkUrl = json.optString("apkUrl").trim(),
+                apkUrl = json.optString("apkUrl", json.optString("apk_url")).trim(),
             )
         } finally {
             connection.disconnect()
@@ -250,19 +267,23 @@ class SoftwareUpdateManager private constructor(context: Context) {
     }
 
     companion object {
-        private const val VERSION_URL =
+        private const val TAG = "SoftwareUpdateManager"
+        private const val BACKEND_UPDATE_URL =
+            "https://django-backened-portfolio.onrender.com/api/launcher/update/"
+        private const val GITHUB_VERSION_URL =
             "https://raw.githubusercontent.com/Shashwat7181/SHASH_Launcher/main/update/version.json"
         private const val PREFERENCES_NAME = "software_update"
         private const val KEY_DOWNLOAD_ID = "download_id"
         private const val APK_FILE_NAME = "shashwat-launcher-update.apk"
         private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
         private const val INVALID_DOWNLOAD_ID = -1L
-        private const val NETWORK_TIMEOUT_MS = 8_000
+        private const val NETWORK_TIMEOUT_MS = 5_000
         private const val MAX_VERSION_JSON_BYTES = 128 * 1024
         private const val MAX_VERSION_NAME_LENGTH = 100
         private const val MAX_CHANGELOG_LENGTH = 8_000
         private const val DOWNLOAD_POLL_INTERVAL_MS = 500L
         private val ALLOWED_DOWNLOAD_HOSTS = setOf(
+            "django-backened-portfolio.onrender.com",
             "github.com",
             "raw.githubusercontent.com",
             "release-assets.githubusercontent.com",
