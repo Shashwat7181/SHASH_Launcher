@@ -685,12 +685,13 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     private fun updateWallpaperWindow(customWallpaperEnabled: Boolean) {
+        val launcherWindow = window ?: throw IllegalStateException("Launcher window not available.")
         if (customWallpaperEnabled) {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
-            window.setBackgroundDrawable(ColorDrawable(Color.BLACK))
+            launcherWindow.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+            launcherWindow.setBackgroundDrawable(ColorDrawable(Color.BLACK))
         } else {
-            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
-            window.setBackgroundDrawableResource(android.R.color.transparent)
+            launcherWindow.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+            launcherWindow.setBackgroundDrawableResource(android.R.color.transparent)
         }
     }
 
