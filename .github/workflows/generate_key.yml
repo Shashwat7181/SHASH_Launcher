@@ -1,0 +1,12 @@
+name: Manually build signed release APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-release-apk:
+    uses: ./.github/workflows/release_apk.yml
+    secrets: inherit

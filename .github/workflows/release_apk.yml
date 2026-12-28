@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+  workflow_call:
 
 permissions:
   contents: read
@@ -23,32 +24,35 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      - name: Generate temporary signing key
+      - name: Prepare private signing key from Actions secrets
         shell: bash
+        env:
+          SIGNING_KEY_BASE64: ${{ secrets.ANDROID_SIGNING_KEY_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           keystore="$RUNNER_TEMP/shashwat-release-keystore.jks"
-          store_password="$(openssl rand -hex 24)"
-          echo "::add-mask::$store_password"
-          keytool -genkeypair \
-            -noprompt \
+          for name in SIGNING_KEY_BASE64 SIGNING_STORE_PASSWORD SIGNING_KEY_ALIAS SIGNING_KEY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              echo "Missing required GitHub Actions secret for $name."
+              exit 1
+            fi
+          done
+          printf '%s' "$SIGNING_KEY_BASE64" | base64 --decode > "$keystore"
+          keytool -list \
             -keystore "$keystore" \
-            -storetype JKS \
-            -alias shashwat-release \
-            -keyalg RSA \
-            -keysize 4096 \
-            -validity 10000 \
-            -dname "CN=Shashwat Launcher, OU=Release, O=Shashwat Launcher, C=US" \
-            -storepass "$store_password" \
-            -keypass "$store_password"
+            -storepass "$SIGNING_STORE_PASSWORD" \
+            -alias "$SIGNING_KEY_ALIAS" >/dev/null
 
           {
-            printf 'storePassword=%s\n' "$store_password"
-            printf 'keyAlias=shashwat-release\n'
-            printf 'keyPassword=%s\n' "$store_password"
+            printf 'storePassword=%s\n' "$SIGNING_STORE_PASSWORD"
+            printf 'keyAlias=%s\n' "$SIGNING_KEY_ALIAS"
+            printf 'keyPassword=%s\n' "$SIGNING_KEY_PASSWORD"
             printf 'storeFile=%s\n' "$keystore"
           } > "$GITHUB_WORKSPACE/keystore.properties"
-          printf 'KEYSTORE_PASSWORD=%s\n' "$store_password" >> "$GITHUB_ENV"
+          echo "KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
 
       - name: Build and verify signed Play release APK
         shell: bash
@@ -69,16 +73,8 @@ jobs:
             echo "Could not find apksigner in the Android SDK build-tools."
             exit 1
           fi
-          "$apksigner" sign \
-            --ks "$RUNNER_TEMP/shashwat-release-keystore.jks" \
-            --ks-key-alias shashwat-release \
-            --ks-pass env:KEYSTORE_PASSWORD \
-            --key-pass env:KEYSTORE_PASSWORD \
-            --out "$RUNNER_TEMP/shashwat-release-signed.apk" \
-            "${apks[0]}"
-          mv "$RUNNER_TEMP/shashwat-release-signed.apk" "${apks[0]}"
           "$apksigner" verify --verbose "${apks[0]}"
-          rm -f "$GITHUB_WORKSPACE/keystore.properties" "$RUNNER_TEMP/shashwat-release-keystore.jks"
+          rm -f "$GITHUB_WORKSPACE/keystore.properties" "$KEYSTORE_PATH"
 
       - name: Upload signed release APK
         uses: actions/upload-artifact@v7

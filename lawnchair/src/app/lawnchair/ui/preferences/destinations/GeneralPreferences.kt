@@ -19,10 +19,12 @@ package app.lawnchair.ui.preferences.destinations
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.lawnchair.admin.RemoteAdminManager
 import app.lawnchair.preferences.PreferenceAdapter
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
@@ -40,14 +42,15 @@ import app.lawnchair.ui.preferences.components.colorpreference.ColorContrastWarn
 import app.lawnchair.ui.preferences.components.colorpreference.ColorPreference
 import app.lawnchair.ui.preferences.components.controls.ListPreference
 import app.lawnchair.ui.preferences.components.controls.ListPreferenceEntry
+import app.lawnchair.ui.preferences.components.controls.ClickablePreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.controls.WarningPreference
 import app.lawnchair.ui.preferences.components.layout.ExpandAndShrink
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
+import app.lawnchair.ui.preferences.components.layout.PreferenceTemplate
 import app.lawnchair.ui.preferences.components.notificationDotsEnabled
 import app.lawnchair.ui.preferences.components.notificationServiceEnabled
-import app.lawnchair.ui.preferences.data.liveinfo.liveInformationManager
 import app.lawnchair.ui.preferences.destinations.icons.ThemedIconsState
 import app.lawnchair.ui.preferences.navigation.GeneralAdvancedIcons
 import app.lawnchair.ui.preferences.navigation.GeneralIconPack
@@ -55,13 +58,16 @@ import app.lawnchair.ui.preferences.navigation.GeneralIconShape
 import app.lawnchair.ui.preferences.navigation.GeneralThemedIcons
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
+import java.text.DateFormat
+import java.util.Date
 
 @Composable
 fun GeneralPreferences(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val prefs = preferenceManager()
     val prefs2 = preferenceManager2()
-    val liveInfoManager = liveInformationManager()
+    val adminManager = remember { RemoteAdminManager.getInstance(context) }
+    val adminState by adminManager.state.collectAsStateWithLifecycle()
     val iconPacks by LocalPreferenceInteractor.current.iconPacks.collectAsStateWithLifecycle()
     val themedIconsAdapter = prefs.themedIcons.getAdapter()
     val drawerThemedIconsAdapter = prefs.drawerThemedIcons.getAdapter()
@@ -92,11 +98,23 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
                 description = stringResource(id = R.string.home_screen_rotation_description),
             )
         }
-        PreferenceGroup(heading = stringResource(id = R.string.updater)) {
-            SwitchPreference(
-                adapter = liveInfoManager.enabled.getAdapter(),
-                label = stringResource(id = R.string.live_information_label),
-                description = stringResource(id = R.string.live_information_description),
+        PreferenceGroup(heading = stringResource(R.string.admin_control_sync)) {
+            val lastSynced = if (adminState.lastSyncedAt == 0L) {
+                stringResource(R.string.admin_never_synced)
+            } else {
+                DateFormat.getDateTimeInstance().format(Date(adminState.lastSyncedAt))
+            }
+            PreferenceTemplate(
+                title = { Text(stringResource(R.string.admin_last_synced, lastSynced)) },
+                description = adminState.syncError?.let { error -> { Text(error) } },
+            )
+            ClickablePreference(
+                label = if (adminState.isSyncing) {
+                    stringResource(R.string.admin_syncing)
+                } else {
+                    stringResource(R.string.admin_sync_now)
+                },
+                onClick = { adminManager.refresh() },
             )
         }
         ExpandAndShrink(visible = prefs2.enableFontSelection.asState().value) {

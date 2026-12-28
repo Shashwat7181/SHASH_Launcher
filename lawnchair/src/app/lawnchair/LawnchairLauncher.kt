@@ -30,11 +30,14 @@ import android.view.Display
 import android.view.View
 import android.view.ViewTreeObserver
 import android.widget.ImageView
+import android.widget.TextView
 import android.window.SplashScreen
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import app.lawnchair.admin.RemoteAdminManager
 import app.lawnchair.LawnchairApp.Companion.showQuickstepWarningIfNecessary
 import app.lawnchair.blur.LiveWallpaperCapture
 import app.lawnchair.blur.canBlurLauncherSurfaces
@@ -104,6 +107,7 @@ import com.patrykmichalik.opto.core.onEach
 import dev.kdrag0n.monet.theme.ColorScheme
 import java.util.stream.Stream
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -164,7 +168,6 @@ class LawnchairLauncher : QuickstepLauncher() {
     private val homeBackdropStateListener = object : StateManager.StateListener<LauncherState> {
         override fun onStateTransitionStart(toState: LauncherState) {
             if (toState.isRecentsViewVisible) {
-                findViewById<ImageView>(R.id.custom_wallpaper_bg)?.visibility = View.GONE
                 findViewById<HomeBackdropView>(R.id.home_backdrop)?.setShown(false, animate = false)
                 // Recents needs the compositor blur again.
                 depthController.reapplyBlur()
@@ -173,7 +176,7 @@ class LawnchairLauncher : QuickstepLauncher() {
 
         override fun onStateTransitionComplete(finalState: LauncherState) {
             findViewById<ImageView>(R.id.custom_wallpaper_bg)?.visibility =
-                if (customWallpaperUri != null && !finalState.isRecentsViewVisible) View.VISIBLE else View.GONE
+                if (customWallpaperUri != null) View.VISIBLE else View.GONE
             findViewById<HomeBackdropView>(R.id.home_backdrop)?.visibility =
                 if (customWallpaperUri != null) View.GONE else View.VISIBLE
             findViewById<HomeBackdropView>(R.id.home_backdrop)
@@ -201,6 +204,23 @@ class LawnchairLauncher : QuickstepLauncher() {
     override fun onCreate(savedInstanceState: Bundle?) {
         layoutInflater.factory2 = LawnchairLayoutFactory(this)
         super.onCreate(savedInstanceState)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                RemoteAdminManager.getInstance(this@LawnchairLauncher).state.collect { state ->
+                    findViewById<View>(R.id.admin_maintenance_overlay)?.visibility =
+                        if (state.maintenanceLock) View.VISIBLE else View.GONE
+                    findViewById<TextView>(R.id.admin_maintenance_message)?.text =
+                        state.adminNotice.ifBlank { getString(R.string.admin_maintenance_message) }
+                    refreshCustomHomeWallpaper()
+                }
+            }
+        }
+        preferenceManager2.wallpaperDim.get().distinctUntilChanged().onEach { dim ->
+            findViewById<View>(R.id.custom_wallpaper_dim)?.let { dimView ->
+                dimView.alpha = dim.coerceIn(0f, 0.8f)
+                dimView.visibility = if (dim > 0f) View.VISIBLE else View.GONE
+            }
+        }.launchIn(scope = lifecycleScope)
         refreshCustomHomeWallpaper()
 
         prefs.launcherTheme.subscribeChanges(this, ::updateTheme)
@@ -557,7 +577,8 @@ class LawnchairLauncher : QuickstepLauncher() {
     private fun refreshCustomHomeWallpaper() {
         val wallpaperView = findViewById<ImageView>(R.id.custom_wallpaper_bg) ?: return
         val backdropView = findViewById<HomeBackdropView>(R.id.home_backdrop)
-        val uri = CustomHomeWallpaper.getUri(this)
+        val uri = RemoteAdminManager.getInstance(this).state.value.forcedWallpaperUri
+            ?: CustomHomeWallpaper.getUri(this)
         if (uri == null) {
             customWallpaperUri = null
             wallpaperView.setImageDrawable(null)
@@ -569,7 +590,7 @@ class LawnchairLauncher : QuickstepLauncher() {
 
         backdropView?.visibility = View.GONE
         val uriString = uri.toString()
-        val showWallpaper = !launcher.stateManager.state.isRecentsViewVisible
+        val showWallpaper = true
         if (customWallpaperUri == uriString) {
             wallpaperView.visibility = if (showWallpaper) View.VISIBLE else View.GONE
             return

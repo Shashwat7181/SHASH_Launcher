@@ -44,6 +44,14 @@
             android:layout_height="match_parent"
             android:importantForAccessibility="no" />
 
+        <View
+            android:id="@+id/custom_wallpaper_dim"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@android:color/black"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
+
         <com.android.launcher3.views.AccessibilityActionsView
             android:id="@+id/accessibility_action_view"
             android:layout_width="match_parent"
@@ -105,6 +113,26 @@
             layout="@layout/all_apps"
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
+
+        <FrameLayout
+            android:id="@+id/admin_maintenance_overlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="#F0000000"
+            android:clickable="true"
+            android:focusable="true"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/admin_maintenance_message"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:padding="32dp"
+                android:text="@string/admin_maintenance_message"
+                android:textColor="@android:color/white"
+                android:textSize="20sp" />
+        </FrameLayout>
 
     </com.android.launcher3.dragndrop.DragLayer>
 

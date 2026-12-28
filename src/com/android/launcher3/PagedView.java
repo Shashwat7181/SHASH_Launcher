@@ -66,6 +66,8 @@ import java.util.ArrayList;
 import java.util.function.Consumer;
 
 import app.lawnchair.ui.StretchEdgeEffect;
+import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
+import app.lawnchair.preferences2.PreferenceManager2;
 
 /**
  * An abstraction of the original Workspace which supports browsing through a
@@ -180,7 +182,14 @@ public abstract class PagedView<T extends View & PageIndicator> extends ViewGrou
         setHapticFeedbackEnabled(false);
         mIsRtl = Utilities.isRtl(getResources());
 
-        mScroller = new OverScroller(context, SCROLL);
+        PreferenceManager2 preferences = PreferenceManager2.getInstance(context);
+        mScroller = new OverScroller(context, input -> {
+            if (!PreferenceCacheExtensionsKt.firstCached(preferences.getSilkySpringPhysics())) {
+                return SCROLL.getInterpolation(input);
+            }
+            double decay = Math.exp(-8 * input);
+            return (float) (1 - decay * (Math.cos(8 * input) + Math.sin(8 * input)));
+        });
         mCurrentPage = 0;
         mCurrentScrollOverPage = 0;
 

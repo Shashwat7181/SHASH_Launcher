@@ -53,6 +53,7 @@ import com.android.launcher3.R;
 import com.android.launcher3.anim.AnimatedFloat;
 import com.android.launcher3.anim.PendingAnimation;
 import com.android.launcher3.anim.PropertySetter;
+import com.android.launcher3.anim.SpringAnimationBuilder;
 import com.android.launcher3.statemanager.StateManager.StateHandler;
 import com.android.launcher3.states.StateAnimationConfig;
 import com.android.launcher3.touch.AllAppsSwipeController;
@@ -391,14 +392,19 @@ public class AllAppsTransitionController
         // need to decide depending on the release velocity
         Interpolator verticalProgressInterpolator = config.getInterpolator(ANIM_VERTICAL_PROGRESS,
                 config.isUserControlled() ? LINEAR : DECELERATE_1_7);
-        Animator anim = createSpringAnimation(mProgress, targetProgress);
+        PreferenceManager2 prefs = PreferenceManager2.getInstance(mLauncher);
+        boolean useSpring = !config.isUserControlled()
+                && PreferenceCacheExtensionsKt.firstCached(prefs.getSilkySpringPhysics(), prefs);
+        Animator anim = createSpringAnimation(useSpring, mProgress, targetProgress);
         anim.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationCancel(Animator animation) {
                 setProgress(targetProgress);
             }
         });
-        anim.setInterpolator(verticalProgressInterpolator);
+        if (!useSpring) {
+            anim.setInterpolator(verticalProgressInterpolator);
+        }
         builder.add(anim);
 
         setAlphas(toState, config, builder);
@@ -424,7 +430,15 @@ public class AllAppsTransitionController
         }
     }
 
-    public Animator createSpringAnimation(float... progressValues) {
+    public Animator createSpringAnimation(boolean useSpring, float... progressValues) {
+        if (useSpring && progressValues.length == 2) {
+            return new SpringAnimationBuilder(mLauncher)
+                    .setValues(progressValues)
+                    .setStiffness(1200f)
+                    .setDampingRatio(0.82f)
+                    .setMinimumVisibleChange(0.001f)
+                    .build(this, ALL_APPS_PROGRESS);
+        }
         return ObjectAnimator.ofFloat(this, ALL_APPS_PROGRESS, progressValues);
     }
 

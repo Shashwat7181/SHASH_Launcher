@@ -130,6 +130,11 @@ fun HomeScreenPreferences(
                 label = stringResource(id = R.string.infinite_scrolling_label),
                 description = stringResource(id = R.string.infinite_scrolling_description),
             )
+            SwitchPreference(
+                adapter = prefs2.silkySpringPhysics.getAdapter(),
+                label = stringResource(R.string.silky_spring_physics),
+                description = stringResource(R.string.silky_spring_physics_description),
+            )
             if (hasMotionSensor) {
                 SwitchPreference(
                     adapter = panToMoveEnabledAdapter,
@@ -197,6 +202,13 @@ fun HomeScreenPreferences(
                         ).show()
                     }
                 },
+            )
+            SliderPreference(
+                adapter = prefs2.wallpaperDim.getAdapter(),
+                label = stringResource(R.string.wallpaper_dim),
+                valueRange = 0f..0.8f,
+                step = 0.05f,
+                showAsPercentage = true,
             )
             SwitchPreference(
                 prefs.wallpaperScrolling.getAdapter(),

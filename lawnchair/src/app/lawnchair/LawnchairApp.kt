@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.profileinstaller.ProfileInstaller
 import app.lawnchair.backup.LawnchairBackup
+import app.lawnchair.admin.RemoteAdminManager
 import app.lawnchair.flowerpot.Flowerpot
 import app.lawnchair.ui.ModalBottomSheetContent
 import app.lawnchair.ui.preferences.destinations.openAppInfo
@@ -75,6 +76,7 @@ class LawnchairApp : LauncherApplication() {
         val isMainProcess = isMainProcess()
         if (isMainProcess) LawnchairBackup.applyPendingRestore(this)
         super.onCreate()
+        if (isMainProcess) RemoteAdminManager.getInstance(this).refresh()
         instance = this
         QuickStepContract.sRecentsDisabled = !recentsEnabled
         Flowerpot.Manager.getInstance(this)

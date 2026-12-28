@@ -79,6 +79,9 @@ import androidx.annotation.Nullable;
 import androidx.annotation.UiThread;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import androidx.dynamicanimation.animation.DynamicAnimation;
+import androidx.dynamicanimation.animation.SpringAnimation;
+import androidx.dynamicanimation.animation.SpringForce;
 
 import com.android.launcher3.accessibility.BaseAccessibilityDelegate;
 import com.android.launcher3.dot.DotInfo;
@@ -254,6 +257,8 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     private boolean mHighResUpdateInProgress = false;
 
     private final PreferenceManager2 pref2;
+    private SpringAnimation mPressedScaleX;
+    private SpringAnimation mPressedScaleY;
     private IconGestureListener mGestureListener;
     private boolean mShouldHandleIconSwipeTouch; // Lawnchair: Icon swipe gesture feature
 
@@ -269,6 +274,14 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         super(context, attrs, defStyle);
         mActivity = ActivityContext.lookupContext(context);
         pref2 = PreferenceManager2.getInstance(context);
+        mPressedScaleX = new SpringAnimation(this, DynamicAnimation.SCALE_X)
+                .setSpring(new SpringForce(1f)
+                        .setDampingRatio(0.82f)
+                        .setStiffness(1200f));
+        mPressedScaleY = new SpringAnimation(this, DynamicAnimation.SCALE_Y)
+                .setSpring(new SpringForce(1f)
+                        .setDampingRatio(0.82f)
+                        .setStiffness(1200f));
         mMinimizedStateDescription = getContext().getString(
                 R.string.app_minimized_state_description);
         mRunningStateDescription = getContext().getString(R.string.app_running_state_description);
@@ -692,6 +705,26 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     /** Returns the icon for this view. */
     public FastBitmapDrawable getIcon() {
         return mIcon;
+    }
+
+    @Override
+    public void setPressed(boolean pressed) {
+        boolean pressedChanged = isPressed() != pressed;
+        super.setPressed(pressed);
+        if (!pressedChanged || mPressedScaleX == null || mPressedScaleY == null) {
+            return;
+        }
+        if (!PreferenceCacheExtensionsKt.firstCached(pref2.getSilkySpringPhysics())
+                || mScaleForReorderBounce != 1f) {
+            mPressedScaleX.cancel();
+            mPressedScaleY.cancel();
+            super.setScaleX(mScaleForReorderBounce);
+            super.setScaleY(mScaleForReorderBounce);
+            return;
+        }
+        float targetScale = pressed ? 0.94f : 1f;
+        mPressedScaleX.animateToFinalPosition(targetScale);
+        mPressedScaleY.animateToFinalPosition(targetScale);
     }
 
     @Override
@@ -1577,6 +1610,8 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     @Override
     public void setReorderBounceScale(float scale) {
         mScaleForReorderBounce = scale;
+        if (mPressedScaleX != null) mPressedScaleX.cancel();
+        if (mPressedScaleY != null) mPressedScaleY.cancel();
         super.setScaleX(scale);
         super.setScaleY(scale);
     }
@@ -1612,6 +1647,10 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         if (mIcon != null) {
             mIcon.resetScale();
         }
+        if (mPressedScaleX != null) mPressedScaleX.cancel();
+        if (mPressedScaleY != null) mPressedScaleY.cancel();
+        super.setScaleX(mScaleForReorderBounce);
+        super.setScaleY(mScaleForReorderBounce);
         // LC-Note: Cancel physics animator for icon swipe gesture
         PhysicsAnimator.getInstance(this).cancel();
         setTranslationX(0);
