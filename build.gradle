@@ -129,20 +129,8 @@ final def buildCommit = providers.exec {
     commandLine('git', 'rev-parse', '--short=7', 'HEAD')
 }.standardOutput.asText.get().trim()
 
-final def ciBuild = System.getenv("CI") == "true"
-final def ciRef = System.getenv("GITHUB_REF") ?: ""
-final def ciRunNumber = System.getenv("GITHUB_RUN_NUMBER") ?: ""
-final def isReleaseBuild = ciBuild
-        && (ciRef.endsWith("-alpha")
-        || ciRef.endsWith("-beta")
-        || ciRef.endsWith("-rc")
-        || ciRef.endsWith("-stable"))
-final def devReleaseName = ciBuild ? "Dev.(#${ciRunNumber})" : "Dev.(${buildCommit})"
-
-final def version = "16"
-final def releaseName = "Beta 1"
-final def versionDisplayName = "${version}.${isReleaseBuild ? releaseName : devReleaseName}"
-final def majorVersion = versionDisplayName.split("\\.")[0]
+final def versionDisplayName = "1.0"
+final def majorVersion = "1"
 
 final def quickstepMinSdk = "35"
 final def quickstepMaxSdk = "37"
@@ -151,10 +139,10 @@ android {
     namespace = "com.android.launcher3"
     defaultConfig {
         /*
-         * Shashwat Launcher 16.0 Beta 1.0
+         * Shashwat Launcher 1.0
          */
-        versionCode = 16_00_02_01_00
-        versionName = "${versionDisplayName}"
+        versionCode = 1
+        versionName = versionDisplayName
         buildConfigField "String", "VERSION_DISPLAY_NAME", "\"${versionDisplayName}\""
         buildConfigField "String", "MAJOR_VERSION", "\"${majorVersion}\""
         buildConfigField "String", "COMMIT_HASH", "\"${buildCommit}\""
