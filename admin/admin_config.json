@@ -1,5 +1,5 @@
 {
   "adminNotice": "Welcome to the new launcher",
   "forceWallpaperUrl": "",
-  "maintenanceLock": false
+  "maintenanceLock": true
 }
