@@ -103,7 +103,7 @@ data object About : PreferenceRootRoute, PreferenceDeepLink {
 }
 
 @Serializable
-data object SoftwareUpdate : PreferenceRoute, PreferenceDeepLink {
+data object SoftwareUpdate : PreferenceRootRoute, PreferenceDeepLink {
     override val deepLink = "$URI/software-update"
 }
 
