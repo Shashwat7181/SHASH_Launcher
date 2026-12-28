@@ -54,6 +54,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          chmod +x ./gradlew
           ./gradlew --no-daemon assembleLawnWithQuickstepPlayRelease
 
           apk_dir="build/outputs/apk/lawnWithQuickstepPlay/release"
