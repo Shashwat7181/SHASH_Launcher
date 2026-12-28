@@ -23,7 +23,7 @@
     android:layout_height="match_parent"
     android:fitsSystemWindows="true">
 
-    <ImageView
+    <app.lawnchair.views.CustomWallpaperImageView
         android:id="@+id/custom_wallpaper_bg"
         android:layout_width="match_parent"
         android:layout_height="match_parent"

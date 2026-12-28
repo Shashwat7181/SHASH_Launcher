@@ -22,12 +22,11 @@
 package app.lawnchair.ui.preferences.destinations
 
 import android.content.Context
+import android.content.Intent
 import android.hardware.Sensor
 import android.hardware.SensorManager
 import android.util.Log
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -58,6 +57,7 @@ import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
 import app.lawnchair.ui.preferences.navigation.HomeScreenGrid
 import app.lawnchair.util.collectAsStateBlocking
 import app.lawnchair.wallpaper.CustomHomeWallpaper
+import app.lawnchair.wallpaper.CustomHomeWallpaperActivity
 import com.android.launcher3.LauncherAppState
 import com.android.launcher3.LauncherSettings
 import com.android.launcher3.R
@@ -78,22 +78,6 @@ fun HomeScreenPreferences(
     val prefs2 = preferenceManager2()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val wallpaperPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri != null) {
-            try {
-                CustomHomeWallpaper.save(context, uri)
-            } catch (exception: SecurityException) {
-                Log.e("HomeScreenPreferences", "Could not persist wallpaper access", exception)
-                Toast.makeText(
-                    context,
-                    R.string.custom_wallpaper_permission_error,
-                    Toast.LENGTH_LONG,
-                ).show()
-            }
-        }
-    }
     val hasMotionSensor = remember {
         context.getSystemService(SensorManager::class.java)
             ?.let { manager ->
@@ -191,7 +175,9 @@ fun HomeScreenPreferences(
         PreferenceGroup(heading = stringResource(id = R.string.wallpaper)) {
             ClickablePreference(
                 label = stringResource(id = R.string.custom_home_wallpaper),
-                onClick = { wallpaperPicker.launch(arrayOf("image/*")) },
+                onClick = {
+                    context.startActivity(Intent(context, CustomHomeWallpaperActivity::class.java))
+                },
             )
             ClickablePreference(
                 label = stringResource(id = R.string.reset_custom_wallpaper),

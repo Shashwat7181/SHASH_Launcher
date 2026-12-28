@@ -71,6 +71,12 @@
             android:resource="@array/preloaded_fonts" />
 
         <activity
+            android:name="app.lawnchair.wallpaper.CustomHomeWallpaperActivity"
+            android:exported="false"
+            android:label="@string/custom_home_wallpaper"
+            android:theme="@style/Theme.Lawnchair" />
+
+        <activity
             android:name="app.lawnchair.ui.preferences.PreferenceActivity"
             android:autoRemoveFromRecents="true"
             android:exported="true"

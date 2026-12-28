@@ -28,6 +28,15 @@ import android.net.Uri
 object CustomHomeWallpaper {
     private const val PREFERENCES_NAME = "custom_home_wallpaper"
     private const val URI_KEY = "custom_home_wallpaper_uri"
+    private const val CROP_ZOOM_KEY = "crop_zoom"
+    private const val CROP_OFFSET_X_KEY = "crop_offset_x"
+    private const val CROP_OFFSET_Y_KEY = "crop_offset_y"
+
+    data class CropTransform(
+        val zoom: Float = 1f,
+        val offsetX: Float = 0f,
+        val offsetY: Float = 0f,
+    )
 
     fun getUri(context: Context): Uri? {
         return context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
@@ -40,9 +49,31 @@ object CustomHomeWallpaper {
             uri,
             Intent.FLAG_GRANT_READ_URI_PERMISSION,
         )
+        val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+        val editor = preferences.edit().putString(URI_KEY, uri.toString())
+        if (preferences.getString(URI_KEY, null) != uri.toString()) {
+            editor.remove(CROP_ZOOM_KEY)
+                .remove(CROP_OFFSET_X_KEY)
+                .remove(CROP_OFFSET_Y_KEY)
+        }
+        editor.apply()
+    }
+
+    fun getCropTransform(context: Context): CropTransform {
+        val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+        return CropTransform(
+            zoom = preferences.getFloat(CROP_ZOOM_KEY, 1f),
+            offsetX = preferences.getFloat(CROP_OFFSET_X_KEY, 0f),
+            offsetY = preferences.getFloat(CROP_OFFSET_Y_KEY, 0f),
+        )
+    }
+
+    fun saveCropTransform(context: Context, transform: CropTransform) {
         context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putString(URI_KEY, uri.toString())
+            .putFloat(CROP_ZOOM_KEY, transform.zoom.coerceIn(1f, MAX_CROP_ZOOM))
+            .putFloat(CROP_OFFSET_X_KEY, transform.offsetX.coerceIn(-1f, 1f))
+            .putFloat(CROP_OFFSET_Y_KEY, transform.offsetY.coerceIn(-1f, 1f))
             .apply()
     }
 
@@ -62,7 +93,12 @@ object CustomHomeWallpaper {
             context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
                 .edit()
                 .remove(URI_KEY)
+                .remove(CROP_ZOOM_KEY)
+                .remove(CROP_OFFSET_X_KEY)
+                .remove(CROP_OFFSET_Y_KEY)
                 .apply()
         }
     }
+
+    private const val MAX_CROP_ZOOM = 4f
 }

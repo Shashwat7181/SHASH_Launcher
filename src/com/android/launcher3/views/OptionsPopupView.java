@@ -24,6 +24,7 @@ import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCH
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_SETTINGS_BUTTON_TAP_OR_LONGPRESS;
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_WIDGETSTRAY_BUTTON_TAP_OR_LONGPRESS;
 
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
@@ -253,6 +254,25 @@ public class OptionsPopupView<T extends Context & ActivityContext> extends Arrow
      */
     private static boolean startWallpaperPicker(View v) {
         Launcher launcher = Launcher.getLauncher(v.getContext());
+        new AlertDialog.Builder(launcher)
+                .setTitle(R.string.wallpapers)
+                .setItems(new CharSequence[] {
+                        launcher.getString(R.string.system_wallpaper_choice),
+                        launcher.getString(R.string.custom_home_wallpaper)
+                }, (dialog, which) -> {
+                    if (which == 0) {
+                        startSystemWallpaperPicker(v);
+                    } else {
+                        launcher.startActivity(new Intent(launcher,
+                                app.lawnchair.wallpaper.CustomHomeWallpaperActivity.class));
+                    }
+                })
+                .show();
+        return true;
+    }
+
+    private static boolean startSystemWallpaperPicker(View v) {
+        Launcher launcher = Launcher.getLauncher(v.getContext());
         if (!Utilities.isWallpaperAllowed(launcher)) {
             String message = launcher.getStringCache() != null
                     ? launcher.getStringCache().disabledByAdminMessage
@@ -270,7 +290,8 @@ public class OptionsPopupView<T extends Context & ActivityContext> extends Arrow
         } else {
             intent.putExtra(EXTRA_WALLPAPER_FLAVOR, "focus_wallpaper");
         }
-        return launcher.startActivitySafely(v, intent, placeholderInfo(intent)) != null;
+        return launcher.startActivitySafely(launcher.getWorkspace(), intent, placeholderInfo(intent))
+                != null;
     }
 
     private static boolean toggleHomeScreenLock(View v) {

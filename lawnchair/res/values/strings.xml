@@ -1165,6 +1165,11 @@
     <string name="glass_blur_system_note">The home screen surfaces blur the wallpaper through the system compositor. Where it can\'t blur, Shashwat Launcher blurs a copy of your wallpaper itself. Battery saver turns blur off; the surfaces then use a solid tint.</string>
     <string name="custom_home_wallpaper">Custom Home Wallpaper</string>
     <string name="reset_custom_wallpaper">Reset Custom Wallpaper</string>
+    <string name="system_wallpaper_choice">System wallpaper</string>
+    <string name="custom_wallpaper_crop_instructions">Drag to move the image and pinch to zoom. The preview shows what will appear on your home screen.</string>
+    <string name="custom_wallpaper_change_image">Change</string>
+    <string name="custom_wallpaper_use_image">Use wallpaper</string>
+    <string name="custom_wallpaper_load_error">Could not load this image. Choose a different one.</string>
     <string name="custom_wallpaper_permission_error">Could not keep access to the selected image. Please choose it again.</string>
     <string name="custom_wallpaper_reset_error">Could not release access to the saved image.</string>
     <string name="shashwat_developer_credit">Developed &amp; Maintained by Shashwat Mishra</string>

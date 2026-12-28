@@ -28,6 +28,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.RectF
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.text.InputType
@@ -36,6 +37,7 @@ import android.util.Pair
 import android.view.Display
 import android.view.View
 import android.view.ViewTreeObserver
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
@@ -75,6 +77,7 @@ import app.lawnchair.util.getThemedIconPacksInstalled
 import app.lawnchair.util.restartLauncher
 import app.lawnchair.util.unsafeLazy
 import app.lawnchair.wallpaper.CustomHomeWallpaper
+import app.lawnchair.views.CustomWallpaperImageView
 import app.lawnchair.views.HomeBackdropView
 import app.lawnchair.views.LawnchairFloatingSurfaceView
 import coil.load
@@ -218,6 +221,9 @@ class LawnchairLauncher : QuickstepLauncher() {
     val gestureController by unsafeLazy { GestureController(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (CustomHomeWallpaper.getUri(this) != null) {
+            updateWallpaperWindow(customWallpaperEnabled = true)
+        }
         layoutInflater.factory2 = LawnchairLayoutFactory(this)
         super.onCreate(savedInstanceState)
         val remoteAdminManager = RemoteAdminManager.getInstance(this)
@@ -639,11 +645,12 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     private fun refreshCustomHomeWallpaper() {
-        val wallpaperView = findViewById<ImageView>(R.id.custom_wallpaper_bg) ?: return
+        val wallpaperView = findViewById<CustomWallpaperImageView>(R.id.custom_wallpaper_bg) ?: return
         val backdropView = findViewById<HomeBackdropView>(R.id.home_backdrop)
         val uri = RemoteAdminManager.getInstance(this).state.value.forcedWallpaperUri
             ?: CustomHomeWallpaper.getUri(this)
         if (uri == null) {
+            updateWallpaperWindow(customWallpaperEnabled = false)
             customWallpaperUri = null
             wallpaperView.setImageDrawable(null)
             wallpaperView.load(null as Any?)
@@ -652,16 +659,17 @@ class LawnchairLauncher : QuickstepLauncher() {
             return
         }
 
+        updateWallpaperWindow(customWallpaperEnabled = true)
         backdropView?.visibility = View.GONE
         val uriString = uri.toString()
         val showWallpaper = true
+        wallpaperView.applySavedCrop()
         if (customWallpaperUri == uriString) {
             wallpaperView.visibility = if (showWallpaper) View.VISIBLE else View.GONE
             return
         }
 
         customWallpaperUri = uriString
-        wallpaperView.scaleType = ImageView.ScaleType.CENTER_CROP
         wallpaperView.setImageDrawable(null)
         wallpaperView.setBackgroundColor(Color.BLACK)
         wallpaperView.visibility = if (showWallpaper) View.VISIBLE else View.GONE
@@ -673,6 +681,16 @@ class LawnchairLauncher : QuickstepLauncher() {
                     Log.e("LawnchairLauncher", "Could not load custom home wallpaper", result.throwable)
                 },
             )
+        }
+    }
+
+    private fun updateWallpaperWindow(customWallpaperEnabled: Boolean) {
+        if (customWallpaperEnabled) {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+            window.setBackgroundDrawable(ColorDrawable(Color.BLACK))
+        } else {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+            window.setBackgroundDrawableResource(android.R.color.transparent)
         }
     }
 
