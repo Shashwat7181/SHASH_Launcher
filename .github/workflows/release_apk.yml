@@ -24,7 +24,8 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      - name: Prepare private signing key from Actions secrets
+      - name: Prepare signing key
+        id: prepare-signing-key
         shell: bash
         env:
           SIGNING_KEY_BASE64: ${{ secrets.ANDROID_SIGNING_KEY_BASE64 }}
@@ -34,17 +35,45 @@ jobs:
         run: |
           set -euo pipefail
           keystore="$RUNNER_TEMP/shashwat-release-keystore.jks"
+          has_any_secret=false
+          has_all_secrets=true
           for name in SIGNING_KEY_BASE64 SIGNING_STORE_PASSWORD SIGNING_KEY_ALIAS SIGNING_KEY_PASSWORD; do
             if [[ -z "${!name}" ]]; then
-              echo "Missing required GitHub Actions secret for $name."
-              exit 1
+              has_all_secrets=false
+            else
+              has_any_secret=true
             fi
           done
-          printf '%s' "$SIGNING_KEY_BASE64" | base64 --decode > "$keystore"
-          keytool -list \
-            -keystore "$keystore" \
-            -storepass "$SIGNING_STORE_PASSWORD" \
-            -alias "$SIGNING_KEY_ALIAS" >/dev/null
+
+          if [[ "$has_any_secret" == false ]]; then
+            signing_mode=ephemeral
+            SIGNING_STORE_PASSWORD="$(openssl rand -hex 24)"
+            SIGNING_KEY_PASSWORD="$SIGNING_STORE_PASSWORD"
+            SIGNING_KEY_ALIAS=shashwat-ephemeral
+            echo "::add-mask::$SIGNING_STORE_PASSWORD"
+            echo "::warning::No persistent signing secrets are configured; this APK cannot be updated in place by a later persistent-signature build."
+            keytool -genkeypair \
+              -noprompt \
+              -keystore "$keystore" \
+              -storetype JKS \
+              -alias "$SIGNING_KEY_ALIAS" \
+              -keyalg RSA \
+              -keysize 4096 \
+              -validity 10000 \
+              -dname "CN=Shashwat Launcher, OU=Release, O=Shashwat Launcher, C=US" \
+              -storepass "$SIGNING_STORE_PASSWORD" \
+              -keypass "$SIGNING_KEY_PASSWORD"
+          elif [[ "$has_all_secrets" == true ]]; then
+            signing_mode=persistent
+            printf '%s' "$SIGNING_KEY_BASE64" | base64 --decode > "$keystore"
+            keytool -list \
+              -keystore "$keystore" \
+              -storepass "$SIGNING_STORE_PASSWORD" \
+              -alias "$SIGNING_KEY_ALIAS" >/dev/null
+          else
+            echo "Configure all four ANDROID_SIGNING_* secrets, or leave all four unset."
+            exit 1
+          fi
 
           {
             printf 'storePassword=%s\n' "$SIGNING_STORE_PASSWORD"
@@ -53,6 +82,7 @@ jobs:
             printf 'storeFile=%s\n' "$keystore"
           } > "$GITHUB_WORKSPACE/keystore.properties"
           echo "KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
+          echo "signing_mode=$signing_mode" >> "$GITHUB_OUTPUT"
 
       - name: Build and verify signed Play release APK
         shell: bash
@@ -79,7 +109,7 @@ jobs:
       - name: Upload signed release APK
         uses: actions/upload-artifact@v7
         with:
-          name: shashwat-launcher-release-${{ github.run_number }}
+          name: shashwat-launcher-release-${{ steps.prepare-signing-key.outputs.signing_mode }}-${{ github.run_number }}
           path: build/outputs/apk/lawnWithQuickstepPlay/release/*.apk
           if-no-files-found: error
           retention-days: 14
