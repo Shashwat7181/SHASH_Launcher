@@ -1,4 +1,19 @@
-# Lawnchair 16
+# Shashwat Launcher
+
+**Copyright © 2026 Shashwat Mishra**
+
+Shashwat Launcher is developed, customized, and maintained by Shashwat Mishra.
+Original custom contributions authored by Shashwat Mishra include the In-App
+Custom Wallpaper Engine, Remote Admin Configuration, OTA Software Update
+System, Device Telemetry, and Physics Spring Enhancements.
+
+This project builds on upstream AOSP Launcher3 and Lawnchair components
+distributed under the Apache License, Version 2.0. Shashwat Launcher custom
+contributions are also distributed under Apache License, Version 2.0.
+Existing upstream copyright and license notices are preserved; see
+[NOTICE](NOTICE) and [LICENSE.txt](LICENSE.txt).
+
+## Upstream project background
 
 [![Build debug APK](https://github.com/LawnchairLauncher/lawnchair/actions/workflows/ci.yml/badge.svg)](https://github.com/LawnchairLauncher/lawnchair/actions/workflows/ci.yml)
 [![Build release APK](https://github.com/LawnchairLauncher/lawnchair/actions/workflows/release_update.yml/badge.svg)](https://github.com/LawnchairLauncher/lawnchair/actions/workflows/release_update.yml)

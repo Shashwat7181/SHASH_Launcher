@@ -1,3 +1,8 @@
+/*
+ * Copyright (c) 2026 Shashwat Mishra. All rights reserved.
+ * Custom modules & administration engine for Shashwat Launcher.
+ */
+
 package app.lawnchair.ui.preferences.navigation
 
 import app.lawnchair.ui.preferences.components.search.SearchProviderId

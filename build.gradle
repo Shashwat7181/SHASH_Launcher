@@ -1,3 +1,8 @@
+/*
+ * Copyright (c) 2026 Shashwat Mishra. All rights reserved.
+ * Custom modules & administration engine for Shashwat Launcher.
+ */
+
 import app.cash.licensee.SpdxId
 import com.android.build.gradle.api.AndroidBasePlugin
 import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode

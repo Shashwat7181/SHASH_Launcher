@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2026 Shashwat Mishra. All rights reserved.
+ * Custom modules & administration engine for Shashwat Launcher.
+ */
+
+/*
  * Copyright 2026, Shashwat Launcher
  *
  * Licensed under the Apache License, Version 2.0 (the "License");

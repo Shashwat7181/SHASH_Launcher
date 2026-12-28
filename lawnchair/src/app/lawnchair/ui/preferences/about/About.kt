@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2026 Shashwat Mishra. All rights reserved.
+ * Custom modules & administration engine for Shashwat Launcher.
+ */
+
+/*
  * Copyright 2022, Lawnchair
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -151,6 +156,15 @@ fun About(
             Text(
                 text = stringResource(id = R.string.shashwat_developer_credit),
                 style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        item {
+            Text(
+                text = stringResource(id = R.string.shashwat_copyright),
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),

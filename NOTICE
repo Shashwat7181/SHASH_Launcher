@@ -1,0 +1,15 @@
+Shashwat Launcher
+Copyright © 2026 Shashwat Mishra
+
+Shashwat Launcher is developed, customized, and maintained by Shashwat Mishra.
+The original custom contributions authored by Shashwat Mishra include the
+In-App Custom Wallpaper Engine, Remote Admin Configuration, OTA Software
+Update System, Device Telemetry, and Physics Spring Enhancements.
+These custom contributions are distributed under the Apache License,
+Version 2.0, as provided in LICENSE.txt.
+
+These copyright statements apply to original Shashwat Launcher contributions
+and modifications only. This repository incorporates upstream AOSP Launcher3
+and Lawnchair components licensed under the Apache License, Version 2.0.
+Their original copyright and license notices remain in place. This NOTICE
+supplements, and does not replace, the upstream notices or LICENSE.txt.

@@ -1,4 +1,9 @@
 /*
+ * Copyright (c) 2026 Shashwat Mishra. All rights reserved.
+ * Custom modules & administration engine for Shashwat Launcher.
+ */
+
+/*
  * Copyright (C) 2012 The Android Open Source Project
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
