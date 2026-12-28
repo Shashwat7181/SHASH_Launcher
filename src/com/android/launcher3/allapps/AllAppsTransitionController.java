@@ -392,9 +392,10 @@ public class AllAppsTransitionController
         // need to decide depending on the release velocity
         Interpolator verticalProgressInterpolator = config.getInterpolator(ANIM_VERTICAL_PROGRESS,
                 config.isUserControlled() ? LINEAR : DECELERATE_1_7);
-        PreferenceManager2 prefs = PreferenceManager2.getInstance(mLauncher);
+        PreferenceManager2 springPrefs = PreferenceManager2.getInstance(mLauncher);
         boolean useSpring = !config.isUserControlled()
-                && PreferenceCacheExtensionsKt.firstCached(prefs.getSilkySpringPhysics(), prefs);
+                && PreferenceCacheExtensionsKt.firstCached(
+                        springPrefs.getSilkySpringPhysics(), springPrefs);
         Animator anim = createSpringAnimation(useSpring, mProgress, targetProgress);
         anim.addListener(new AnimatorListenerAdapter() {
             @Override
