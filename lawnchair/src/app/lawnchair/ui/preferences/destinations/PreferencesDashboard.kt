@@ -130,7 +130,15 @@ fun PreferencesDashboard(
         PreferenceGroup {
             PreferenceTemplate(
                 title = { Text(text = stringResource(R.string.software_update)) },
-                description = { Text(text = stringResource(R.string.software_update_current_version, BuildConfig.VERSION_DISPLAY_NAME)) },
+                description = {
+                    Text(
+                        text = stringResource(
+                            R.string.software_update_current_version,
+                            BuildConfig.VERSION_DISPLAY_NAME,
+                            BuildConfig.VERSION_CODE,
+                        ),
+                    )
+                },
                 onClick = { onNavigate(SoftwareUpdate) },
             )
         }

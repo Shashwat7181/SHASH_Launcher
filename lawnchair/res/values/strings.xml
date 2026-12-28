@@ -1170,7 +1170,7 @@
     <string name="shashwat_developer_credit">Developed &amp; Maintained by Shashwat Mishra</string>
     <string name="shashwat_copyright">Copyright © 2026 Shashwat Mishra</string>
     <string name="software_update">Software Update</string>
-    <string name="software_update_current_version">Current version: %1$s</string>
+    <string name="software_update_current_version">Current version: %1$s (build %2$d)</string>
     <string name="software_update_check">Check for Updates</string>
     <string name="software_update_checking">Checking for updates…</string>
     <string name="software_update_no_update">You\'re up to date.</string>

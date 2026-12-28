@@ -53,6 +53,7 @@ import app.lawnchair.admin.RemoteAdminManager
 import app.lawnchair.flowerpot.Flowerpot
 import app.lawnchair.ui.ModalBottomSheetContent
 import app.lawnchair.ui.preferences.destinations.openAppInfo
+import app.lawnchair.update.SoftwareUpdateManager
 import app.lawnchair.util.DecorReattachGuard
 import app.lawnchair.util.restartLauncher
 import app.lawnchair.util.unsafeLazy
@@ -84,6 +85,7 @@ class LawnchairApp : LauncherApplication() {
         super.onCreate()
         if (isMainProcess) {
             RemoteAdminManager.getInstance(this).refresh()
+            SoftwareUpdateManager.getInstance(this)
             LauncherTelemetry.ping(this)
         }
         instance = this

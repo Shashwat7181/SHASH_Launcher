@@ -30,7 +30,7 @@ import android.provider.Settings
 import android.util.Log
 import androidx.core.content.FileProvider
 import androidx.core.content.getSystemService
-import androidx.core.content.pm.PackageInfoCompat
+import com.android.launcher3.BuildConfig
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -81,15 +81,31 @@ class SoftwareUpdateManager private constructor(context: Context) {
     val state: StateFlow<SoftwareUpdateState> = mutableState.asStateFlow()
 
     init {
-        val savedId = preferences.getLong(KEY_DOWNLOAD_ID, INVALID_DOWNLOAD_ID)
-        if (savedId != INVALID_DOWNLOAD_ID) scope.launch { monitorDownload(savedId) }
+        scope.launch {
+            cleanupInstalledUpdate()
+            val savedId = preferences.getLong(KEY_DOWNLOAD_ID, INVALID_DOWNLOAD_ID)
+            if (savedId != INVALID_DOWNLOAD_ID) {
+                monitorDownload(savedId)
+            } else if (apkFile.isFile &&
+                preferences.getLong(KEY_DOWNLOAD_VERSION_CODE, INVALID_VERSION_CODE) > installedVersionCode()
+            ) {
+                mutableState.value = mutableState.value.copy(
+                    downloadProgress = 100,
+                    downloadComplete = true,
+                )
+            }
+        }
     }
 
     fun checkForUpdates(): Job = scope.launch {
         mutableState.value = mutableState.value.copy(isChecking = true, message = null)
         try {
             val update = fetchUpdate()
+            if (update.versionCode <= installedVersionCode()) {
+                deleteCachedUpdate()
+            }
             mutableState.value = mutableState.value.copy(
+                currentVersionCode = installedVersionCode(),
                 update = update,
                 isChecking = false,
                 message = if (update.versionCode > installedVersionCode()) {
@@ -108,7 +124,14 @@ class SoftwareUpdateManager private constructor(context: Context) {
 
     fun downloadUpdate(): Job = scope.launch {
         val update = mutableState.value.update
-        if (update == null || update.versionCode <= installedVersionCode()) {
+        if (update == null) {
+            mutableState.value = mutableState.value.copy(
+                message = appContext.getString(com.android.launcher3.R.string.software_update_no_update),
+            )
+            return@launch
+        }
+        if (update.versionCode <= installedVersionCode()) {
+            deleteCachedUpdate()
             mutableState.value = mutableState.value.copy(
                 message = appContext.getString(com.android.launcher3.R.string.software_update_no_update),
             )
@@ -121,7 +144,10 @@ class SoftwareUpdateManager private constructor(context: Context) {
             return@launch
         }
         try {
-            apkFile.delete()
+            if (apkFile.exists() && !apkFile.delete()) {
+                throw IOException("Could not remove the previous update APK")
+            }
+            preferences.edit().remove(KEY_DOWNLOAD_VERSION_CODE).apply()
             val request = DownloadManager.Request(Uri.parse(update.apkUrl))
                 .setTitle(appContext.getString(com.android.launcher3.R.string.software_update_download_title))
                 .setDescription(update.versionName)
@@ -131,7 +157,10 @@ class SoftwareUpdateManager private constructor(context: Context) {
                 .setAllowedOverRoaming(false)
                 .setDestinationInExternalFilesDir(appContext, Environment.DIRECTORY_DOWNLOADS, APK_FILE_NAME)
             val downloadId = downloadManager.enqueue(request)
-            preferences.edit().putLong(KEY_DOWNLOAD_ID, downloadId).apply()
+            preferences.edit()
+                .putLong(KEY_DOWNLOAD_ID, downloadId)
+                .putLong(KEY_DOWNLOAD_VERSION_CODE, update.versionCode)
+                .apply()
             mutableState.value = mutableState.value.copy(
                 isDownloading = true,
                 downloadProgress = 0,
@@ -140,6 +169,7 @@ class SoftwareUpdateManager private constructor(context: Context) {
             )
             monitorDownload(downloadId)
         } catch (exception: Exception) {
+            deleteCachedUpdate()
             mutableState.value = mutableState.value.copy(
                 isDownloading = false,
                 message = exception.message ?: appContext.getString(com.android.launcher3.R.string.software_update_download_failed),
@@ -169,6 +199,7 @@ class SoftwareUpdateManager private constructor(context: Context) {
             val query = DownloadManager.Query().setFilterById(downloadId)
             val status = downloadManager.query(query).use { cursor ->
                 if (!cursor.moveToFirst()) {
+                    deleteCachedUpdate()
                     mutableState.value = mutableState.value.copy(
                         isDownloading = false,
                         message = appContext.getString(com.android.launcher3.R.string.software_update_download_failed),
@@ -186,6 +217,9 @@ class SoftwareUpdateManager private constructor(context: Context) {
             when (status) {
                 DownloadManager.STATUS_SUCCESSFUL -> {
                     preferences.edit().remove(KEY_DOWNLOAD_ID).apply()
+                    if (!apkFile.isFile) {
+                        preferences.edit().remove(KEY_DOWNLOAD_VERSION_CODE).apply()
+                    }
                     mutableState.value = mutableState.value.copy(
                         isDownloading = false,
                         downloadProgress = 100,
@@ -196,7 +230,7 @@ class SoftwareUpdateManager private constructor(context: Context) {
                 }
 
                 DownloadManager.STATUS_FAILED -> {
-                    preferences.edit().remove(KEY_DOWNLOAD_ID).apply()
+                    deleteCachedUpdate()
                     mutableState.value = mutableState.value.copy(
                         isDownloading = false,
                         message = appContext.getString(com.android.launcher3.R.string.software_update_download_failed),
@@ -251,8 +285,32 @@ class SoftwareUpdateManager private constructor(context: Context) {
         }
     }
 
-    private fun installedVersionCode(): Long =
-        PackageInfoCompat.getLongVersionCode(appContext.packageManager.getPackageInfo(appContext.packageName, 0))
+    private fun installedVersionCode(): Long = BuildConfig.VERSION_CODE.toLong()
+
+    private fun cleanupInstalledUpdate() {
+        val downloadedVersionCode = preferences.getLong(KEY_DOWNLOAD_VERSION_CODE, INVALID_VERSION_CODE)
+        if (downloadedVersionCode <= installedVersionCode()) {
+            deleteCachedUpdate()
+        }
+    }
+
+    private fun deleteCachedUpdate() {
+        val downloadId = preferences.getLong(KEY_DOWNLOAD_ID, INVALID_DOWNLOAD_ID)
+        if (downloadId != INVALID_DOWNLOAD_ID) downloadManager.remove(downloadId)
+        if (apkFile.exists() && !apkFile.delete()) {
+            Log.w(TAG, "Could not delete cached launcher update APK: ${apkFile.absolutePath}")
+            return
+        }
+        preferences.edit()
+            .remove(KEY_DOWNLOAD_ID)
+            .remove(KEY_DOWNLOAD_VERSION_CODE)
+            .apply()
+        mutableState.value = mutableState.value.copy(
+            isDownloading = false,
+            downloadProgress = null,
+            downloadComplete = false,
+        )
+    }
 
     private fun isAllowedDownloadUrl(value: String): Boolean = runCatching {
         val url = URL(value)
@@ -279,9 +337,11 @@ class SoftwareUpdateManager private constructor(context: Context) {
             "https://raw.githubusercontent.com/Shashwat7181/SHASH_Launcher/main/update/version.json"
         private const val PREFERENCES_NAME = "software_update"
         private const val KEY_DOWNLOAD_ID = "download_id"
+        private const val KEY_DOWNLOAD_VERSION_CODE = "download_version_code"
         private const val APK_FILE_NAME = "shashwat-launcher-update.apk"
         private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
         private const val INVALID_DOWNLOAD_ID = -1L
+        private const val INVALID_VERSION_CODE = -1L
         private const val NETWORK_TIMEOUT_MS = 5_000
         private const val MAX_VERSION_JSON_BYTES = 128 * 1024
         private const val MAX_VERSION_NAME_LENGTH = 100

@@ -68,7 +68,15 @@ fun SoftwareUpdatePreferences(
     ) {
         PreferenceGroup {
             PreferenceTemplate(
-                title = { Text(stringResource(R.string.software_update_current_version, BuildConfig.VERSION_DISPLAY_NAME)) },
+                title = {
+                    Text(
+                        stringResource(
+                            R.string.software_update_current_version,
+                            BuildConfig.VERSION_DISPLAY_NAME,
+                            BuildConfig.VERSION_CODE,
+                        ),
+                    )
+                },
                 description = {
                     val availableUpdate = state.update?.takeIf { it.versionCode > state.currentVersionCode }
                     Text(
