@@ -84,11 +84,49 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
     private ConstraintLayout mLetterList;
     private boolean mHorizontalPagingEnabled;
     private boolean mShowPageIndicator;
+    private boolean mPageScrollListenerRegistered;
+    private RecyclerView.Adapter<?> mObservedPageAdapter;
     private PageIndicatorDots mPageIndicator;
     private SpringAnimation mPageSnapAnimation;
     private int mLastPageCount = -1;
     private long mLastHorizontalScrollTime;
     private float mLastHorizontalScrollVelocity;
+    private boolean mPageIndicatorUpdateScheduled;
+    private final Runnable mPageIndicatorUpdateRunnable = () -> {
+        mPageIndicatorUpdateScheduled = false;
+        updatePageIndicator();
+    };
+    private final AdapterDataObserver mPageAdapterObserver = new AdapterDataObserver() {
+        @Override
+        public void onChanged() {
+            schedulePageIndicatorUpdate();
+        }
+
+        @Override
+        public void onItemRangeChanged(int positionStart, int itemCount) {
+            schedulePageIndicatorUpdate();
+        }
+
+        @Override
+        public void onItemRangeChanged(int positionStart, int itemCount, Object payload) {
+            schedulePageIndicatorUpdate();
+        }
+
+        @Override
+        public void onItemRangeInserted(int positionStart, int itemCount) {
+            schedulePageIndicatorUpdate();
+        }
+
+        @Override
+        public void onItemRangeRemoved(int positionStart, int itemCount) {
+            schedulePageIndicatorUpdate();
+        }
+
+        @Override
+        public void onItemRangeMoved(int fromPosition, int toPosition, int itemCount) {
+            schedulePageIndicatorUpdate();
+        }
+    };
 
     public AlphabeticalAppsList<?> mApps;
 
@@ -165,16 +203,7 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
         updatePoolSize();
         if (mHorizontalPagingEnabled) {
             updateHorizontalPageLayout();
-            post(this::updatePageIndicator);
-        }
-    }
-
-    @Override
-    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
-        super.onLayout(changed, left, top, right, bottom);
-        if (mHorizontalPagingEnabled) {
-            updateHorizontalPageLayout();
-            updatePageIndicator();
+            schedulePageIndicatorUpdate();
         }
     }
 
@@ -219,10 +248,23 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
         mPageIndicator = pageIndicator;
         mShowPageIndicator = showPageIndicator;
         if (enabled) {
-            addOnScrollListener(mPageScrollListener);
+            if (!mPageScrollListenerRegistered) {
+                addOnScrollListener(mPageScrollListener);
+                mPageScrollListenerRegistered = true;
+            }
+            registerPageAdapterObserver();
             updatePageIndicator();
         } else {
-            removeOnScrollListener(mPageScrollListener);
+            if (mPageScrollListenerRegistered) {
+                removeOnScrollListener(mPageScrollListener);
+                mPageScrollListenerRegistered = false;
+            }
+            unregisterPageAdapterObserver();
+            removeCallbacks(mPageIndicatorUpdateRunnable);
+            mPageIndicatorUpdateScheduled = false;
+            if (mPageSnapAnimation != null) {
+                mPageSnapAnimation.cancel();
+            }
             if (mPageIndicator != null) {
                 mPageIndicator.setVisibility(View.GONE);
             }
@@ -265,7 +307,7 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
                 }
                 mLastHorizontalScrollTime = now;
             }
-            updatePageIndicator();
+            schedulePageIndicatorUpdate();
         }
 
         @Override
@@ -281,6 +323,31 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
             }
         }
     };
+
+    private void schedulePageIndicatorUpdate() {
+        if (mHorizontalPagingEnabled && mShowPageIndicator && mPageIndicator != null
+                && !mPageIndicatorUpdateScheduled) {
+            mPageIndicatorUpdateScheduled = true;
+            postOnAnimation(mPageIndicatorUpdateRunnable);
+        }
+    }
+
+    private void registerPageAdapterObserver() {
+        RecyclerView.Adapter<?> adapter = getAdapter();
+        if (!mHorizontalPagingEnabled || adapter == null || adapter == mObservedPageAdapter) {
+            return;
+        }
+        unregisterPageAdapterObserver();
+        adapter.registerAdapterDataObserver(mPageAdapterObserver);
+        mObservedPageAdapter = adapter;
+    }
+
+    private void unregisterPageAdapterObserver() {
+        if (mObservedPageAdapter != null) {
+            mObservedPageAdapter.unregisterAdapterDataObserver(mPageAdapterObserver);
+            mObservedPageAdapter = null;
+        }
+    }
 
     private void snapToPage() {
         int extent = getHorizontalPageExtent();
@@ -334,7 +401,17 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
     }
 
     @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        registerPageAdapterObserver();
+        schedulePageIndicatorUpdate();
+    }
+
+    @Override
     protected void onDetachedFromWindow() {
+        unregisterPageAdapterObserver();
+        removeCallbacks(mPageIndicatorUpdateRunnable);
+        mPageIndicatorUpdateScheduled = false;
         if (mPageSnapAnimation != null) {
             mPageSnapAnimation.cancel();
             mPageSnapAnimation = null;
