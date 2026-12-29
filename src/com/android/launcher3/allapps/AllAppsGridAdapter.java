@@ -235,13 +235,25 @@ public class AllAppsGridAdapter<T extends Context & ActivityContext> extends
     @Override
     public void setAppsPerRow(int appsPerRow) {
         if (mHorizontalPaged) {
-            mAppsPerRow = Math.max(1,
+            mAppsPerRow = Math.max(2,
                     mActivityContext.getDeviceProfile().getMaxAllAppsRowCount());
         } else {
-            mAppsPerRow = Math.max(2, appsPerRow > 1
+            mAppsPerRow = appsPerRow > 1
                     ? appsPerRow
-                    : mActivityContext.getDeviceProfile().inv.numAllAppsColumns);
+                    : Math.max(2, mActivityContext.getDeviceProfile().inv.numAllAppsColumns);
         }
+        updateSpanCount();
+    }
+
+    public void setHorizontalPageRows(int rows) {
+        if (!mHorizontalPaged || rows == mAppsPerRow) {
+            return;
+        }
+        mAppsPerRow = Math.max(2, rows);
+        updateSpanCount();
+    }
+
+    private void updateSpanCount() {
         int totalSpans = mAppsPerRow;
         for (int itemPerRow : mAdapterProvider.getSupportedItemsPerRowArray()) {
             if (totalSpans % itemPerRow != 0) {
@@ -251,7 +263,7 @@ public class AllAppsGridAdapter<T extends Context & ActivityContext> extends
         mGridLayoutMgr.setSpanCount(totalSpans);
     }
 
-    private int getDrawerColumnCount() {
+    public int getDrawerColumnCount() {
         int columns = mActivityContext.getDeviceProfile().numShownAllAppsColumns;
         if (columns <= 1) {
             columns = mActivityContext.getDeviceProfile().inv.numAllAppsColumns;

@@ -1930,6 +1930,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 if (isSearchBarFloating()) {
                     bottomOffset += mSearchContainer.getHeight();
                 }
+                if (mHorizontalPagedDrawer && mShowDrawerPageIndicator
+                        && !isSearch()) {
+                    bottomOffset += getResources().getDimensionPixelSize(
+                            R.dimen.all_apps_page_indicator_height);
+                }
                 mRecyclerView.setPadding(mPadding.left, mPadding.top, mPadding.right,
                         mPadding.bottom + bottomOffset);
             }

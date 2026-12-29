@@ -39,6 +39,7 @@ import android.util.AttributeSet;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -159,6 +160,7 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         updatePoolSize();
         if (mHorizontalPagingEnabled) {
+            updateHorizontalPageLayout();
             post(this::updatePageIndicator);
         }
     }
@@ -167,7 +169,38 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
         if (mHorizontalPagingEnabled) {
+            updateHorizontalPageLayout();
             updatePageIndicator();
+        }
+    }
+
+    private void updateHorizontalPageLayout() {
+        if (getWidth() == 0 || getHeight() == 0
+                || !(getAdapter() instanceof AllAppsGridAdapter)) {
+            return;
+        }
+        DeviceProfile profile = ActivityContext.lookupContext(getContext()).getDeviceProfile();
+        int cellHeight = profile.getAllAppsProfile().getCellHeightPx();
+        int availableHeight = getHeight() - getPaddingTop() - getPaddingBottom();
+        int rows = Math.max(2, availableHeight / Math.max(1, cellHeight));
+        ((AllAppsGridAdapter<?>) getAdapter()).setHorizontalPageRows(rows);
+
+        int columns = ((AllAppsGridAdapter<?>) getAdapter()).getDrawerColumnCount();
+        int cellWidth = Math.max(1,
+                (getWidth() - getPaddingLeft() - getPaddingRight()) / columns);
+        for (int i = 0; i < getChildCount(); i++) {
+            View child = getChildAt(i);
+            RecyclerView.ViewHolder holder = getChildViewHolder(child);
+            int viewType = holder.getItemViewType();
+            if (!AllAppsGridAdapter.isIconViewType(viewType)
+                    && viewType != AllAppsGridAdapter.VIEW_TYPE_FOLDER) {
+                continue;
+            }
+            ViewGroup.LayoutParams layoutParams = child.getLayoutParams();
+            if (layoutParams.width != cellWidth) {
+                layoutParams.width = cellWidth;
+                child.requestLayout();
+            }
         }
     }
 
@@ -250,8 +283,8 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
         int[] lastScroll = {Math.round(currentScroll)};
         mPageSnapAnimation = new SpringAnimation(scrollValue, targetScroll)
                 .setSpring(new SpringForce(targetScroll)
-                        .setStiffness(SpringForce.STIFFNESS_MEDIUM)
-                        .setDampingRatio(SpringForce.DAMPING_RATIO_MEDIUM_BOUNCY))
+                        .setStiffness(1200f)
+                        .setDampingRatio(0.82f))
                 .setMinValue(0)
                 .setMaxValue(maxScroll)
                 .setMinimumVisibleChange(1f)
