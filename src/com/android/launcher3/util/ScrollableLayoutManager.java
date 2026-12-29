@@ -53,11 +53,7 @@ public class ScrollableLayoutManager extends GridLayoutManager {
     private int mLastValidHeightIndex = 0;
 
     public ScrollableLayoutManager(Context context) {
-        this(context, GridLayoutManager.VERTICAL);
-    }
-
-    public ScrollableLayoutManager(Context context, int orientation) {
-        super(context, 1, orientation, false);
+        super(context, 1, GridLayoutManager.VERTICAL, false);
     }
 
     @Override
@@ -124,12 +120,7 @@ public class ScrollableLayoutManager extends GridLayoutManager {
     protected void calculateExtraLayoutSpace(RecyclerView.State state, int[] extraLayoutSpace) {
         super.calculateExtraLayoutSpace(state, extraLayoutSpace);
         @Px int extraSpacePx = (int) (getHeight() * EXTRA_BOTTOM_SPACE_BY_HEIGHT_PERCENT);
-        if (getOrientation() == HORIZONTAL) {
-            extraSpacePx = (int) (getWidth() * EXTRA_BOTTOM_SPACE_BY_HEIGHT_PERCENT);
-            extraLayoutSpace[0] = Math.max(extraLayoutSpace[0], extraSpacePx);
-        } else {
-            extraLayoutSpace[1] = Math.max(extraLayoutSpace[1], extraSpacePx);
-        }
+        extraLayoutSpace[1] = Math.max(extraLayoutSpace[1], extraSpacePx);
     }
 
     /**

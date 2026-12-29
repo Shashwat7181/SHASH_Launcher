@@ -35,12 +35,10 @@ import static com.android.launcher3.util.LogConfig.SEARCH_LOGGING;
 
 import android.content.Context;
 import android.graphics.Canvas;
-import android.os.SystemClock;
 import android.util.AttributeSet;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -48,9 +46,6 @@ import androidx.annotation.Nullable;
 import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.constraintlayout.widget.ConstraintSet;
 import androidx.core.util.Consumer;
-import androidx.dynamicanimation.animation.FloatValueHolder;
-import androidx.dynamicanimation.animation.SpringAnimation;
-import androidx.dynamicanimation.animation.SpringForce;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.launcher3.DeviceProfile;
@@ -61,7 +56,6 @@ import com.android.launcher3.LauncherAppState;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.logging.StatsLogManager;
-import com.android.launcher3.pageindicators.PageIndicatorDots;
 import com.android.launcher3.views.ActivityContext;
 
 import java.util.ArrayList;
@@ -75,62 +69,12 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
     protected static final String TAG = "AllAppsRecyclerView";
     private static final boolean DEBUG = false;
     private static final boolean DEBUG_LATENCY = Utilities.isPropertyEnabled(SEARCH_LOGGING);
-    private static final float PAGE_FLING_VELOCITY_DP_PER_SECOND = 900f;
     private Consumer<View> mChildAttachedConsumer;
 
     protected final int mNumAppsPerRow;
     private final AllAppsFastScrollHelper mFastScrollHelper;
     private int mCumulativeVerticalScroll;
     private ConstraintLayout mLetterList;
-    private boolean mHorizontalPagingEnabled;
-    private boolean mShowPageIndicator;
-    private int mLastPageLayoutWidth = -1;
-    private int mLastPageLayoutHeight = -1;
-    private int mLastPageCellHeight = -1;
-    private int mLastPageColumnCount = -1;
-    private boolean mPageScrollListenerRegistered;
-    private RecyclerView.Adapter<?> mObservedPageAdapter;
-    private PageIndicatorDots mPageIndicator;
-    private SpringAnimation mPageSnapAnimation;
-    private int mLastPageCount = -1;
-    private long mLastHorizontalScrollTime;
-    private float mLastHorizontalScrollVelocity;
-    private boolean mPageIndicatorUpdateScheduled;
-    private final Runnable mPageIndicatorUpdateRunnable = () -> {
-        mPageIndicatorUpdateScheduled = false;
-        updatePageIndicator();
-    };
-    private final AdapterDataObserver mPageAdapterObserver = new AdapterDataObserver() {
-        @Override
-        public void onChanged() {
-            schedulePageIndicatorUpdate();
-        }
-
-        @Override
-        public void onItemRangeChanged(int positionStart, int itemCount) {
-            schedulePageIndicatorUpdate();
-        }
-
-        @Override
-        public void onItemRangeChanged(int positionStart, int itemCount, Object payload) {
-            schedulePageIndicatorUpdate();
-        }
-
-        @Override
-        public void onItemRangeInserted(int positionStart, int itemCount) {
-            schedulePageIndicatorUpdate();
-        }
-
-        @Override
-        public void onItemRangeRemoved(int positionStart, int itemCount) {
-            schedulePageIndicatorUpdate();
-        }
-
-        @Override
-        public void onItemRangeMoved(int fromPosition, int toPosition, int itemCount) {
-            schedulePageIndicatorUpdate();
-        }
-    };
 
     public AlphabeticalAppsList<?> mApps;
 
@@ -205,60 +149,6 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         updatePoolSize();
-        if (mHorizontalPagingEnabled) {
-            updateHorizontalPageLayout();
-            schedulePageIndicatorUpdate();
-        }
-    }
-
-    @Override
-    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
-        super.onLayout(changed, left, top, right, bottom);
-        if (mHorizontalPagingEnabled && updateHorizontalPageLayout()) {
-            schedulePageIndicatorUpdate();
-        }
-    }
-
-    private boolean updateHorizontalPageLayout() {
-        if (getWidth() == 0 || getHeight() == 0
-                || !(getAdapter() instanceof AllAppsGridAdapter)) {
-            return false;
-        }
-        DeviceProfile profile = ActivityContext.lookupContext(getContext()).getDeviceProfile();
-        int cellHeight = profile.getAllAppsProfile().getCellHeightPx();
-        int availableHeight = getHeight() - getPaddingTop() - getPaddingBottom();
-        int availableWidth = getWidth() - getPaddingLeft() - getPaddingRight();
-        int columns = ((AllAppsGridAdapter<?>) getAdapter()).getDrawerColumnCount();
-        if (availableWidth == mLastPageLayoutWidth
-                && availableHeight == mLastPageLayoutHeight
-                && cellHeight == mLastPageCellHeight
-                && columns == mLastPageColumnCount) {
-            return false;
-        }
-        mLastPageLayoutWidth = availableWidth;
-        mLastPageLayoutHeight = availableHeight;
-        mLastPageCellHeight = cellHeight;
-        mLastPageColumnCount = columns;
-
-        int rows = Math.max(2, availableHeight / Math.max(1, cellHeight));
-        ((AllAppsGridAdapter<?>) getAdapter()).setHorizontalPageRows(rows);
-
-        int cellWidth = Math.max(1, availableWidth / columns);
-        for (int i = 0; i < getChildCount(); i++) {
-            View child = getChildAt(i);
-            RecyclerView.ViewHolder holder = getChildViewHolder(child);
-            int viewType = holder.getItemViewType();
-            if (!AllAppsGridAdapter.isIconViewType(viewType)
-                    && viewType != AllAppsGridAdapter.VIEW_TYPE_FOLDER) {
-                continue;
-            }
-            ViewGroup.LayoutParams layoutParams = child.getLayoutParams();
-            if (layoutParams.width != cellWidth) {
-                layoutParams.width = cellWidth;
-                child.requestLayout();
-            }
-        }
-        return true;
     }
 
     public void onSearchResultsChanged() {
@@ -266,195 +156,9 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
         scrollToTop();
     }
 
-    public void setHorizontalPagingEnabled(
-            boolean enabled, PageIndicatorDots pageIndicator, boolean showPageIndicator) {
-        mHorizontalPagingEnabled = enabled;
-        mPageIndicator = pageIndicator;
-        mShowPageIndicator = showPageIndicator;
-        if (enabled) {
-            if (!mPageScrollListenerRegistered) {
-                addOnScrollListener(mPageScrollListener);
-                mPageScrollListenerRegistered = true;
-            }
-            registerPageAdapterObserver();
-            updateHorizontalPageLayout();
-            updatePageIndicator();
-        } else {
-            if (mPageScrollListenerRegistered) {
-                removeOnScrollListener(mPageScrollListener);
-                mPageScrollListenerRegistered = false;
-            }
-            unregisterPageAdapterObserver();
-            removeCallbacks(mPageIndicatorUpdateRunnable);
-            mPageIndicatorUpdateScheduled = false;
-            if (mPageSnapAnimation != null) {
-                mPageSnapAnimation.cancel();
-            }
-            if (mPageIndicator != null) {
-                mPageIndicator.setVisibility(View.GONE);
-            }
-        }
-    }
-
-    public void updatePageIndicator() {
-        if (mPageIndicator == null) {
-            return;
-        }
-        if (!mHorizontalPagingEnabled || !mShowPageIndicator || getWidth() == 0) {
-            mPageIndicator.setVisibility(View.GONE);
-            return;
-        }
-        int extent = computeHorizontalScrollExtent();
-        int range = computeHorizontalScrollRange();
-        int maxScroll = Math.max(0, range - extent);
-        int pageCount = extent == 0 ? 0 : (range + extent - 1) / extent;
-        int markerCount = Math.max(1, pageCount);
-        if (markerCount != mLastPageCount) {
-            mPageIndicator.setMarkersCount(markerCount);
-            mLastPageCount = markerCount;
-        }
-        mPageIndicator.setScroll(computeHorizontalScrollOffset(), maxScroll);
-        mPageIndicator.setVisibility(pageCount > 1 ? View.VISIBLE : View.GONE);
-    }
-
-    private final OnScrollListener mPageScrollListener = new OnScrollListener() {
-        @Override
-        public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
-            if (mPageSnapAnimation == null || !mPageSnapAnimation.isRunning()) {
-                long now = SystemClock.uptimeMillis();
-                if (mLastHorizontalScrollTime > 0 && dx != 0) {
-                    long elapsed = now - mLastHorizontalScrollTime;
-                    if (elapsed > 0) {
-                        float velocity = dx * 1000f / elapsed;
-                        mLastHorizontalScrollVelocity =
-                                0.65f * mLastHorizontalScrollVelocity + 0.35f * velocity;
-                    }
-                }
-                mLastHorizontalScrollTime = now;
-            }
-            schedulePageIndicatorUpdate();
-        }
-
-        @Override
-        public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
-            if (newState == SCROLL_STATE_DRAGGING && mPageSnapAnimation != null) {
-                mPageSnapAnimation.cancel();
-            }
-            if (newState == SCROLL_STATE_DRAGGING) {
-                mLastHorizontalScrollVelocity = 0;
-                mLastHorizontalScrollTime = SystemClock.uptimeMillis();
-            } else if (newState == SCROLL_STATE_IDLE) {
-                snapToPage();
-            }
-        }
-    };
-
-    private void schedulePageIndicatorUpdate() {
-        if (mHorizontalPagingEnabled && mShowPageIndicator && mPageIndicator != null
-                && !mPageIndicatorUpdateScheduled) {
-            mPageIndicatorUpdateScheduled = true;
-            postOnAnimation(mPageIndicatorUpdateRunnable);
-        }
-    }
-
-    private void registerPageAdapterObserver() {
-        RecyclerView.Adapter<?> adapter = getAdapter();
-        if (!mHorizontalPagingEnabled || adapter == null || adapter == mObservedPageAdapter) {
-            return;
-        }
-        unregisterPageAdapterObserver();
-        adapter.registerAdapterDataObserver(mPageAdapterObserver);
-        mObservedPageAdapter = adapter;
-    }
-
-    private void unregisterPageAdapterObserver() {
-        if (mObservedPageAdapter != null) {
-            mObservedPageAdapter.unregisterAdapterDataObserver(mPageAdapterObserver);
-            mObservedPageAdapter = null;
-        }
-    }
-
-    private void snapToPage() {
-        int extent = getHorizontalPageExtent();
-        int range = computeHorizontalScrollRange();
-        int maxScroll = Math.max(0, range - extent);
-        if (extent == 0 || maxScroll == 0) {
-            updatePageIndicator();
-            return;
-        }
-        float currentScroll = computeHorizontalScrollOffset();
-        float pagePosition = currentScroll / extent;
-        int targetPage = Math.round(pagePosition);
-        float flingVelocityThreshold = PAGE_FLING_VELOCITY_DP_PER_SECOND
-                * getResources().getDisplayMetrics().density;
-        if (Math.abs(mLastHorizontalScrollVelocity) >= flingVelocityThreshold) {
-            targetPage = mLastHorizontalScrollVelocity > 0
-                    ? (int) Math.floor(pagePosition) + 1
-                    : (int) Math.ceil(pagePosition) - 1;
-        }
-        float targetScroll = Math.min(maxScroll, Math.max(0, targetPage * extent));
-        if (Math.abs(currentScroll - targetScroll) < 1f) {
-            mLastHorizontalScrollVelocity = 0;
-            updatePageIndicator();
-            return;
-        }
-        if (mPageSnapAnimation != null) {
-            mPageSnapAnimation.cancel();
-        }
-        FloatValueHolder scrollValue = new FloatValueHolder(currentScroll);
-        int[] lastScroll = {Math.round(currentScroll)};
-        mPageSnapAnimation = new SpringAnimation(scrollValue, targetScroll)
-                .setSpring(new SpringForce(targetScroll)
-                        .setStiffness(1200f)
-                        .setDampingRatio(0.82f))
-                .setStartVelocity(Math.max(-extent * 4f,
-                        Math.min(extent * 4f, mLastHorizontalScrollVelocity)))
-                .setMinValue(0)
-                .setMaxValue(maxScroll)
-                .setMinimumVisibleChange(1f)
-                .addUpdateListener((animation, value, velocity) -> {
-                    int nextScroll = Math.round(value);
-                    scrollBy(nextScroll - lastScroll[0], 0);
-                    lastScroll[0] = nextScroll;
-                });
-        mLastHorizontalScrollVelocity = 0;
-        mPageSnapAnimation.start();
-    }
-
-    private int getHorizontalPageExtent() {
-        return Math.max(1, getWidth() - getPaddingLeft() - getPaddingRight());
-    }
-
-    @Override
-    protected void onAttachedToWindow() {
-        super.onAttachedToWindow();
-        registerPageAdapterObserver();
-        schedulePageIndicatorUpdate();
-    }
-
-    @Override
-    protected void onDetachedFromWindow() {
-        unregisterPageAdapterObserver();
-        removeCallbacks(mPageIndicatorUpdateRunnable);
-        mPageIndicatorUpdateScheduled = false;
-        if (mPageSnapAnimation != null) {
-            mPageSnapAnimation.cancel();
-            mPageSnapAnimation = null;
-        }
-        super.onDetachedFromWindow();
-    }
-
     @Override
     public void onScrollStateChanged(int state) {
         super.onScrollStateChanged(state);
-
-        if (mHorizontalPagingEnabled) {
-            if (state == SCROLL_STATE_DRAGGING) {
-                requestFocus();
-                ActivityContext.lookupContext(getContext()).hideKeyboard();
-            }
-            return;
-        }
 
         StatsLogManager mgr = ActivityContext.lookupContext(getContext()).getStatsLogManager();
         switch (state) {

@@ -269,9 +269,6 @@ fun getAllAppsBackgroundColor(context: Context, defaultColor: Int): Int {
     return ColorUtils.setAlphaComponent(getAllAppsBaseColor(context, defaultColor), (userOpacity * 255).roundToInt())
 }
 
-fun getHorizontalPagedDrawerBackgroundColor(context: Context): Int =
-    getAllAppsBackgroundColor(context, ColorTokens.SurfaceContainerLow.resolveColor(context))
-
 fun Context.checkPackagePermission(packageName: String, permissionName: String): Boolean {
     try {
         val info = packageManager.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS)

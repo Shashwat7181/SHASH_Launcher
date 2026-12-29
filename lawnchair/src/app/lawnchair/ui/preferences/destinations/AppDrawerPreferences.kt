@@ -115,17 +115,6 @@ fun AppDrawerPreferences(
             )
         }
         PreferenceGroup(heading = stringResource(id = R.string.grid)) {
-            val horizontalPagedDrawer = prefs2.horizontalPagedDrawer.getAdapter()
-            SwitchPreference(
-                label = stringResource(id = R.string.horizontal_paged_drawer),
-                adapter = horizontalPagedDrawer,
-            )
-            ExpandAndShrink(visible = horizontalPagedDrawer.state.value) {
-                SwitchPreference(
-                    label = stringResource(id = R.string.show_drawer_page_indicator),
-                    adapter = prefs2.showDrawerPageIndicator.getAdapter(),
-                )
-            }
             val drawerColumnsAdapter = prefs2.drawerColumns.getAdapter()
             val drawerColumnsUnfoldedAdapter = prefs2.drawerColumnsUnfolded.getAdapter()
             if (isFoldable) {

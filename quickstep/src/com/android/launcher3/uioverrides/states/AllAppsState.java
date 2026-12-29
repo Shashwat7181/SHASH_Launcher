@@ -228,10 +228,7 @@ public class AllAppsState extends LauncherState {
     @Override
     public ScrimColors getWorkspaceScrimColor(Launcher launcher) {
         int backgroundColor;
-        if (launcher.getAppsView() != null
-                && launcher.getAppsView().isHorizontalPagedDrawerEnabled()) {
-            backgroundColor = LawnchairUtilsKt.getHorizontalPagedDrawerBackgroundColor(launcher);
-        } else if (!launcher.getDeviceProfile().shouldShowAllAppsOnSheet()) {
+        if (!launcher.getDeviceProfile().shouldShowAllAppsOnSheet()) {
             // Always use an opaque scrim if there's no sheet.
             backgroundColor = ColorTokens.AllAppsScrimColor.resolveColor(launcher);
         } else if (!Flags.allAppsBlur()) {
