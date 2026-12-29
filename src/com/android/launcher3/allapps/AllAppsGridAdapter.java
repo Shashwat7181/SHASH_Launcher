@@ -87,8 +87,9 @@ public class AllAppsGridAdapter<T extends Context & ActivityContext> extends
             boolean horizontalPaged) {
         super(activityContext, inflater, apps, adapterProvider);
         mHorizontalPaged = horizontalPaged;
-        mGridLayoutMgr = new AppsGridLayoutManager(mActivityContext,
-                horizontalPaged ? GridLayoutManager.HORIZONTAL : GridLayoutManager.VERTICAL);
+        mGridLayoutMgr = horizontalPaged
+                ? new AppsGridLayoutManager(mActivityContext, GridLayoutManager.HORIZONTAL)
+                : new AppsGridLayoutManager(mActivityContext);
         mGridLayoutMgr.setSpanSizeLookup(new GridSpanSizer());
         setAppsPerRow(activityContext.getDeviceProfile().numShownAllAppsColumns);
     }
@@ -97,8 +98,7 @@ public class AllAppsGridAdapter<T extends Context & ActivityContext> extends
     public ViewHolder onCreateViewHolder(android.view.ViewGroup parent, int viewType) {
         ViewHolder holder = super.onCreateViewHolder(parent, viewType);
         if (mHorizontalPaged && (isIconViewType(viewType) || viewType == VIEW_TYPE_FOLDER)) {
-            int columns = Math.max(1,
-                    mActivityContext.getDeviceProfile().numShownAllAppsColumns);
+            int columns = getDrawerColumnCount();
             int availableWidth = parent.getMeasuredWidth()
                     - parent.getPaddingLeft() - parent.getPaddingRight();
             int width = availableWidth > 0
@@ -127,6 +127,10 @@ public class AllAppsGridAdapter<T extends Context & ActivityContext> extends
      * app search.
      */
     public class AppsGridLayoutManager extends ScrollableLayoutManager {
+
+        public AppsGridLayoutManager(Context context) {
+            super(context);
+        }
 
         public AppsGridLayoutManager(Context context, int orientation) {
             super(context, orientation);
@@ -231,13 +235,12 @@ public class AllAppsGridAdapter<T extends Context & ActivityContext> extends
     @Override
     public void setAppsPerRow(int appsPerRow) {
         if (mHorizontalPaged) {
-            var deviceProfile = mActivityContext.getDeviceProfile();
-            int availableHeight = deviceProfile.getDeviceProperties().getAvailableHeightPx()
-                    - deviceProfile.allAppsPadding.top;
             mAppsPerRow = Math.max(1,
-                    availableHeight / deviceProfile.getAllAppsProfile().getCellHeightPx());
+                    mActivityContext.getDeviceProfile().getMaxAllAppsRowCount());
         } else {
-            mAppsPerRow = appsPerRow;
+            mAppsPerRow = Math.max(2, appsPerRow > 1
+                    ? appsPerRow
+                    : mActivityContext.getDeviceProfile().inv.numAllAppsColumns);
         }
         int totalSpans = mAppsPerRow;
         for (int itemPerRow : mAdapterProvider.getSupportedItemsPerRowArray()) {
@@ -246,6 +249,14 @@ public class AllAppsGridAdapter<T extends Context & ActivityContext> extends
             }
         }
         mGridLayoutMgr.setSpanCount(totalSpans);
+    }
+
+    private int getDrawerColumnCount() {
+        int columns = mActivityContext.getDeviceProfile().numShownAllAppsColumns;
+        if (columns <= 1) {
+            columns = mActivityContext.getDeviceProfile().inv.numAllAppsColumns;
+        }
+        return Math.max(2, columns);
     }
 
     /**
