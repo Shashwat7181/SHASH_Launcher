@@ -84,6 +84,10 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
     private ConstraintLayout mLetterList;
     private boolean mHorizontalPagingEnabled;
     private boolean mShowPageIndicator;
+    private int mLastPageLayoutWidth = -1;
+    private int mLastPageLayoutHeight = -1;
+    private int mLastPageCellHeight = -1;
+    private int mLastPageColumnCount = -1;
     private boolean mPageScrollListenerRegistered;
     private RecyclerView.Adapter<?> mObservedPageAdapter;
     private PageIndicatorDots mPageIndicator;
@@ -207,20 +211,39 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
         }
     }
 
-    private void updateHorizontalPageLayout() {
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        if (mHorizontalPagingEnabled && updateHorizontalPageLayout()) {
+            schedulePageIndicatorUpdate();
+        }
+    }
+
+    private boolean updateHorizontalPageLayout() {
         if (getWidth() == 0 || getHeight() == 0
                 || !(getAdapter() instanceof AllAppsGridAdapter)) {
-            return;
+            return false;
         }
         DeviceProfile profile = ActivityContext.lookupContext(getContext()).getDeviceProfile();
         int cellHeight = profile.getAllAppsProfile().getCellHeightPx();
         int availableHeight = getHeight() - getPaddingTop() - getPaddingBottom();
+        int availableWidth = getWidth() - getPaddingLeft() - getPaddingRight();
+        int columns = ((AllAppsGridAdapter<?>) getAdapter()).getDrawerColumnCount();
+        if (availableWidth == mLastPageLayoutWidth
+                && availableHeight == mLastPageLayoutHeight
+                && cellHeight == mLastPageCellHeight
+                && columns == mLastPageColumnCount) {
+            return false;
+        }
+        mLastPageLayoutWidth = availableWidth;
+        mLastPageLayoutHeight = availableHeight;
+        mLastPageCellHeight = cellHeight;
+        mLastPageColumnCount = columns;
+
         int rows = Math.max(2, availableHeight / Math.max(1, cellHeight));
         ((AllAppsGridAdapter<?>) getAdapter()).setHorizontalPageRows(rows);
 
-        int columns = ((AllAppsGridAdapter<?>) getAdapter()).getDrawerColumnCount();
-        int cellWidth = Math.max(1,
-                (getWidth() - getPaddingLeft() - getPaddingRight()) / columns);
+        int cellWidth = Math.max(1, availableWidth / columns);
         for (int i = 0; i < getChildCount(); i++) {
             View child = getChildAt(i);
             RecyclerView.ViewHolder holder = getChildViewHolder(child);
@@ -235,6 +258,7 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
                 child.requestLayout();
             }
         }
+        return true;
     }
 
     public void onSearchResultsChanged() {
@@ -253,6 +277,7 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
                 mPageScrollListenerRegistered = true;
             }
             registerPageAdapterObserver();
+            updateHorizontalPageLayout();
             updatePageIndicator();
         } else {
             if (mPageScrollListenerRegistered) {
