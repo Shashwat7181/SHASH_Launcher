@@ -109,6 +109,20 @@ public class AllAppsGridAdapter<T extends Context & ActivityContext> extends
         return holder;
     }
 
+    @Override
+    public void onBindViewHolder(ViewHolder holder, int position) {
+        super.onBindViewHolder(holder, position);
+        int viewType = holder.getItemViewType();
+        if (mHorizontalPaged && (viewType == VIEW_TYPE_ALL_APPS_DIVIDER
+                || isPrivateSpaceSysAppsDividerView(viewType))) {
+            holder.itemView.setVisibility(View.GONE);
+            ViewGroup.LayoutParams layoutParams = holder.itemView.getLayoutParams();
+            layoutParams.width = 0;
+            layoutParams.height = 0;
+            mApps.getAdapterItems().get(position).decorationInfo = null;
+        }
+    }
+
     /**
      * Returns the grid layout manager.
      */
