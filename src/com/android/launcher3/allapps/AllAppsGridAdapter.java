@@ -54,6 +54,7 @@ public class AllAppsGridAdapter<T extends Context & ActivityContext> extends
 
     public static final String TAG = "AppsGridAdapter";
     private final AppsGridLayoutManager mGridLayoutMgr;
+    private final boolean mHorizontalPaged;
     private final CopyOnWriteArrayList<OnLayoutCompletedListener> mOnLayoutCompletedListeners = new CopyOnWriteArrayList<>();
 
     /**
@@ -82,11 +83,30 @@ public class AllAppsGridAdapter<T extends Context & ActivityContext> extends
     }
 
     public AllAppsGridAdapter(T activityContext, LayoutInflater inflater,
-            AlphabeticalAppsList apps, SearchAdapterProvider<?> adapterProvider) {
+            AlphabeticalAppsList apps, SearchAdapterProvider<?> adapterProvider,
+            boolean horizontalPaged) {
         super(activityContext, inflater, apps, adapterProvider);
-        mGridLayoutMgr = new AppsGridLayoutManager(mActivityContext);
+        mHorizontalPaged = horizontalPaged;
+        mGridLayoutMgr = new AppsGridLayoutManager(mActivityContext,
+                horizontalPaged ? GridLayoutManager.HORIZONTAL : GridLayoutManager.VERTICAL);
         mGridLayoutMgr.setSpanSizeLookup(new GridSpanSizer());
         setAppsPerRow(activityContext.getDeviceProfile().numShownAllAppsColumns);
+    }
+
+    @Override
+    public ViewHolder onCreateViewHolder(android.view.ViewGroup parent, int viewType) {
+        ViewHolder holder = super.onCreateViewHolder(parent, viewType);
+        if (mHorizontalPaged && (isIconViewType(viewType) || viewType == VIEW_TYPE_FOLDER)) {
+            int columns = Math.max(1,
+                    mActivityContext.getDeviceProfile().numShownAllAppsColumns);
+            int availableWidth = parent.getMeasuredWidth()
+                    - parent.getPaddingLeft() - parent.getPaddingRight();
+            int width = availableWidth > 0
+                    ? Math.max(1, availableWidth / columns)
+                    : mActivityContext.getDeviceProfile().getAllAppsProfile().getCellWidthPx();
+            holder.itemView.getLayoutParams().width = width;
+        }
+        return holder;
     }
 
     /**
@@ -108,8 +128,8 @@ public class AllAppsGridAdapter<T extends Context & ActivityContext> extends
      */
     public class AppsGridLayoutManager extends ScrollableLayoutManager {
 
-        public AppsGridLayoutManager(Context context) {
-            super(context);
+        public AppsGridLayoutManager(Context context, int orientation) {
+            super(context, orientation);
         }
 
         @Override
@@ -131,6 +151,9 @@ public class AllAppsGridAdapter<T extends Context & ActivityContext> extends
         @Override
         public int getRowCountForAccessibility(RecyclerView.Recycler recycler,
                 RecyclerView.State state) {
+            if (mHorizontalPaged) {
+                return mAppsPerRow;
+            }
             return super.getRowCountForAccessibility(recycler, state) -
                     getRowsNotForAccessibility(mApps.getAdapterItems().size() - 1);
         }
@@ -138,6 +161,9 @@ public class AllAppsGridAdapter<T extends Context & ActivityContext> extends
         @Override
         public int getColumnCountForAccessibility(RecyclerView.Recycler recycler,
                 RecyclerView.State state) {
+            if (mHorizontalPaged) {
+                return (mApps.getAdapterItems().size() + mAppsPerRow - 1) / mAppsPerRow;
+            }
             return mAppsPerRow;
         }
 
@@ -153,7 +179,9 @@ public class AllAppsGridAdapter<T extends Context & ActivityContext> extends
             }
             LayoutParams glp = (LayoutParams) lp;
             info.setCollectionItemInfo(AccessibilityNodeInfoCompat.CollectionItemInfoCompat.obtain(
-                    cic.getRowIndex() - getRowsNotForAccessibility(glp.getViewAdapterPosition()),
+                    mHorizontalPaged ? cic.getRowIndex()
+                            : cic.getRowIndex()
+                                    - getRowsNotForAccessibility(glp.getViewAdapterPosition()),
                     cic.getRowSpan(),
                     cic.getColumnIndex(),
                     cic.getColumnSpan(),
@@ -167,6 +195,9 @@ public class AllAppsGridAdapter<T extends Context & ActivityContext> extends
          * which should not be counted towards the collection info.
          */
         private int getRowsNotForAccessibility(int adapterPosition) {
+            if (mHorizontalPaged) {
+                return 0;
+            }
             List<AdapterItem> items = mApps.getAdapterItems();
             adapterPosition = Math.max(adapterPosition, items.size() - 1);
             int extraRows = 0;
@@ -199,7 +230,15 @@ public class AllAppsGridAdapter<T extends Context & ActivityContext> extends
 
     @Override
     public void setAppsPerRow(int appsPerRow) {
-        mAppsPerRow = appsPerRow;
+        if (mHorizontalPaged) {
+            var deviceProfile = mActivityContext.getDeviceProfile();
+            int availableHeight = deviceProfile.getDeviceProperties().getAvailableHeightPx()
+                    - deviceProfile.allAppsPadding.top;
+            mAppsPerRow = Math.max(1,
+                    availableHeight / deviceProfile.getAllAppsProfile().getCellHeightPx());
+        } else {
+            mAppsPerRow = appsPerRow;
+        }
         int totalSpans = mAppsPerRow;
         for (int itemPerRow : mAdapterProvider.getSupportedItemsPerRowArray()) {
             if (totalSpans % itemPerRow != 0) {

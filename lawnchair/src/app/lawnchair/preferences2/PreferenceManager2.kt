@@ -389,6 +389,18 @@ class PreferenceManager2 @Inject constructor(
         onSet = { reloadHelper.recreate() },
     )
 
+    val horizontalPagedDrawer = preference(
+        key = booleanPreferencesKey(name = "horizontal_paged_drawer"),
+        defaultValue = false,
+        onSet = { reloadHelper.recreate() },
+    )
+
+    val showDrawerPageIndicator = preference(
+        key = booleanPreferencesKey(name = "show_drawer_page_indicator"),
+        defaultValue = true,
+        onSet = { reloadHelper.recreate() },
+    )
+
     val showTopShadow = preference(
         key = booleanPreferencesKey(name = "show_top_shadow"),
         defaultValue = context.resources.getBoolean(R.bool.config_default_show_top_shadow),

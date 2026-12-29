@@ -92,6 +92,7 @@ import com.android.launcher3.keyboard.FocusedItemDecorator;
 import com.android.launcher3.keyboard.ViewGroupFocusHelper;
 import com.android.launcher3.model.StringCache;
 import com.android.launcher3.model.data.ItemInfo;
+import com.android.launcher3.pageindicators.PageIndicatorDots;
 import com.android.launcher3.pm.UserCache;
 import com.android.launcher3.util.UserIconInfo;
 import com.android.launcher3.recyclerview.AllAppsRecyclerViewPool;
@@ -219,6 +220,9 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
     private final PreferenceManager2 pref2;
     private final PreferenceManager pref;
+    private final boolean mHorizontalPagedDrawer;
+    private final boolean mShowDrawerPageIndicator;
+    private PageIndicatorDots mDrawerPageIndicator;
 
     // LC-Note: Allapps cache colour
     private int mCachedBottomSheetBgColor;
@@ -238,6 +242,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         
         pref2 = PreferenceManager2.getInstance(mActivityContext);
         pref = PreferenceManager.getInstance(mActivityContext);
+        mHorizontalPagedDrawer = PreferenceCacheExtensionsKt.firstCached(
+                pref2.getHorizontalPagedDrawer());
+        mShowDrawerPageIndicator = PreferenceCacheExtensionsKt.firstCached(
+                pref2.getShowDrawerPageIndicator());
         
         mScrimColor = ColorTokens.AllAppsScrimColor.resolveColor(context);
         mHeaderThreshold = getResources().getDimensionPixelSize(
@@ -310,6 +318,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
         getLayoutInflater().inflate(R.layout.all_apps_content, this);
         mHeader = findViewById(R.id.all_apps_header);
+        mDrawerPageIndicator = findViewById(R.id.all_apps_page_indicator);
+        mDrawerPageIndicator.setVisibility(GONE);
         mAdditionalHeaderRows.clear();
         mAdditionalHeaderRows.addAll(getAdditionalHeaderRows());
         mBottomSheetBackground = findViewById(R.id.bottom_sheet_background);
@@ -318,7 +328,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         mSearchRecyclerView = findViewById(R.id.search_results_list_view);
         mFastScroller = findViewById(R.id.fast_scroller);
         mFastScroller.setPopupView(findViewById(R.id.fast_scroller_popup));
-        mFastScroller.setVisibility(showFastScroller ? VISIBLE : INVISIBLE);
+        mFastScroller.setVisibility(showFastScroller && !mHorizontalPagedDrawer
+                ? VISIBLE : INVISIBLE);
         mFastScrollLetterLayout = findViewById(R.id.scroll_letter_layout);
         setClipChildren(false);
 
@@ -480,14 +491,16 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             return;
         }
         mSearchExitInProgress = !goingToSearch;
-        mFastScroller.setVisibility(goingToSearch ? INVISIBLE : VISIBLE);
+        mFastScroller.setVisibility(goingToSearch || mHorizontalPagedDrawer
+                ? INVISIBLE : VISIBLE);
         if (goingToSearch) {
             // Fade out the button to pause work apps.
             mWorkManager.onActivePageChanged(SEARCH);
         } else if (mAllAppsTransitionController != null) {
             // If exiting search, revert predictive back scale on all apps
             mAllAppsTransitionController.animateAllAppsToNoScale();
-            mFastScroller.setVisibility(showFastScroller ? VISIBLE : INVISIBLE);
+            mFastScroller.setVisibility(showFastScroller && !mHorizontalPagedDrawer
+                    ? VISIBLE : INVISIBLE);
         }
         mSearchTransitionController.animateToState(goingToSearch, durationMs,
                 /* onEndRunnable = */ () -> {
@@ -686,6 +699,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         reset(true /* animate */, !isSearching() && !keepSearchFocus /* exitSearch */);
 
         mWorkManager.onActivePageChanged(currentActivePage);
+        updateDrawerPageIndicator(getActiveAppsRecyclerView());
     }
 
     protected void rebindAdapters() {
@@ -761,6 +775,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 workRecyclerView,
                 mAllAppsStore.getRecyclerViewPool());
         setupHeader();
+        updateDrawerPageIndicator(getActiveAppsRecyclerView());
 
         if (isSearchBarFloating()) {
             // Keep the scroller above the search bar.
@@ -1142,9 +1157,9 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         layoutParams.topMargin = topMargin;
     }
 
-    protected BaseAllAppsAdapter<T> createAdapter(AlphabeticalAppsList<T> appsList) {
+    protected BaseAllAppsAdapter<T> createAdapter(AlphabeticalAppsList<T> appsList, int type) {
         return new AllAppsGridAdapter<>(mActivityContext, getLayoutInflater(), appsList,
-                mMainAdapterProvider);
+                mMainAdapterProvider, mHorizontalPagedDrawer && type != AdapterHolder.SEARCH);
     }
 
     public boolean isInAllApps() {
@@ -1358,6 +1373,17 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         }
     }
 
+    private void updateDrawerPageIndicator(@Nullable AllAppsRecyclerView recyclerView) {
+        if (mDrawerPageIndicator == null) {
+            return;
+        }
+        if (mHorizontalPagedDrawer && !isSearching() && recyclerView != null) {
+            recyclerView.updatePageIndicator();
+        } else {
+            mDrawerPageIndicator.setVisibility(GONE);
+        }
+    }
+
     /**
      * The container for A-Z apps (the ViewPager for main+work tabs, or main RV). This is currently
      * hidden while searching.
@@ -1458,6 +1484,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             getSearchRecyclerView().setVisibility(VISIBLE);
             getAppsRecyclerViewContainer().setVisibility(GONE);
             mHeader.setVisibility(GONE);
+            mDrawerPageIndicator.setVisibility(GONE);
         } else {
             getSearchRecyclerView().setVisibility(GONE);
             getAppsRecyclerViewContainer().setVisibility(VISIBLE);
@@ -1465,6 +1492,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             boolean hasHeaderContent = mUsingTabs
                     || (!isAppDrawerSearchBarHidden() && mHeader.hasVisibleContent());
             mHeader.setVisibility(hasHeaderContent ? View.VISIBLE : View.GONE);
+            updateDrawerPageIndicator(getActiveAppsRecyclerView());
         }
         if (mHeader.isSetUp()) {
             mHeader.setActiveRV(getCurrentPage());
@@ -1846,7 +1874,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         AdapterHolder(int type, AlphabeticalAppsList<T> appsList) {
             mType = type;
             mAppsList = appsList;
-            mAdapter = createAdapter(mAppsList);
+            mAdapter = createAdapter(mAppsList, mType);
             mAppsList.setAdapter(mAdapter);
             mLayoutManager = mAdapter.getLayoutManager();
         }
@@ -1862,6 +1890,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             mRecyclerView.setHasFixedSize(true);
             // No animations will occur when changes occur to the items in this RecyclerView.
             mRecyclerView.setItemAnimator(null);
+            mRecyclerView.setHorizontalPagingEnabled(
+                    mType != SEARCH && mHorizontalPagedDrawer,
+                    mDrawerPageIndicator,
+                    mShowDrawerPageIndicator);
             onInitializeRecyclerView(mRecyclerView);
             // Use ViewGroupFocusHelper for SearchRecyclerView to draw focus outline for the
             // buttons in the view (e.g. query builder button and setting button)

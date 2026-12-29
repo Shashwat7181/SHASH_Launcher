@@ -46,6 +46,9 @@ import androidx.annotation.Nullable;
 import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.constraintlayout.widget.ConstraintSet;
 import androidx.core.util.Consumer;
+import androidx.dynamicanimation.animation.FloatValueHolder;
+import androidx.dynamicanimation.animation.SpringAnimation;
+import androidx.dynamicanimation.animation.SpringForce;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.launcher3.DeviceProfile;
@@ -56,6 +59,7 @@ import com.android.launcher3.LauncherAppState;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.logging.StatsLogManager;
+import com.android.launcher3.pageindicators.PageIndicatorDots;
 import com.android.launcher3.views.ActivityContext;
 
 import java.util.ArrayList;
@@ -75,6 +79,11 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
     private final AllAppsFastScrollHelper mFastScrollHelper;
     private int mCumulativeVerticalScroll;
     private ConstraintLayout mLetterList;
+    private boolean mHorizontalPagingEnabled;
+    private boolean mShowPageIndicator;
+    private PageIndicatorDots mPageIndicator;
+    private SpringAnimation mPageSnapAnimation;
+    private int mLastPageCount = -1;
 
     public AlphabeticalAppsList<?> mApps;
 
@@ -149,6 +158,17 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         updatePoolSize();
+        if (mHorizontalPagingEnabled) {
+            post(this::updatePageIndicator);
+        }
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        if (mHorizontalPagingEnabled) {
+            updatePageIndicator();
+        }
     }
 
     public void onSearchResultsChanged() {
@@ -156,9 +176,113 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
         scrollToTop();
     }
 
+    public void setHorizontalPagingEnabled(
+            boolean enabled, PageIndicatorDots pageIndicator, boolean showPageIndicator) {
+        mHorizontalPagingEnabled = enabled;
+        mPageIndicator = pageIndicator;
+        mShowPageIndicator = showPageIndicator;
+        if (enabled) {
+            addOnScrollListener(mPageScrollListener);
+            updatePageIndicator();
+        } else {
+            removeOnScrollListener(mPageScrollListener);
+            if (mPageIndicator != null) {
+                mPageIndicator.setVisibility(View.GONE);
+            }
+        }
+    }
+
+    public void updatePageIndicator() {
+        if (mPageIndicator == null) {
+            return;
+        }
+        if (!mHorizontalPagingEnabled || !mShowPageIndicator || getWidth() == 0) {
+            mPageIndicator.setVisibility(View.GONE);
+            return;
+        }
+        int extent = computeHorizontalScrollExtent();
+        int range = computeHorizontalScrollRange();
+        int maxScroll = Math.max(0, range - extent);
+        int pageCount = extent == 0 ? 0 : (range + extent - 1) / extent;
+        int markerCount = Math.max(1, pageCount);
+        if (markerCount != mLastPageCount) {
+            mPageIndicator.setMarkersCount(markerCount);
+            mLastPageCount = markerCount;
+        }
+        mPageIndicator.setScroll(computeHorizontalScrollOffset(), maxScroll);
+        mPageIndicator.setVisibility(pageCount > 1 ? View.VISIBLE : View.GONE);
+    }
+
+    private final OnScrollListener mPageScrollListener = new OnScrollListener() {
+        @Override
+        public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+            updatePageIndicator();
+        }
+
+        @Override
+        public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
+            if (newState == SCROLL_STATE_DRAGGING && mPageSnapAnimation != null) {
+                mPageSnapAnimation.cancel();
+            } else if (newState == SCROLL_STATE_IDLE) {
+                snapToPage();
+            }
+        }
+    };
+
+    private void snapToPage() {
+        int extent = computeHorizontalScrollExtent();
+        int range = computeHorizontalScrollRange();
+        int maxScroll = Math.max(0, range - extent);
+        if (extent == 0 || maxScroll == 0) {
+            updatePageIndicator();
+            return;
+        }
+        float currentScroll = computeHorizontalScrollOffset();
+        float targetScroll = Math.min(maxScroll, Math.round(currentScroll / extent) * extent);
+        if (Math.abs(currentScroll - targetScroll) < 1f) {
+            updatePageIndicator();
+            return;
+        }
+        if (mPageSnapAnimation != null) {
+            mPageSnapAnimation.cancel();
+        }
+        FloatValueHolder scrollValue = new FloatValueHolder(currentScroll);
+        int[] lastScroll = {Math.round(currentScroll)};
+        mPageSnapAnimation = new SpringAnimation(scrollValue, targetScroll)
+                .setSpring(new SpringForce(targetScroll)
+                        .setStiffness(SpringForce.STIFFNESS_MEDIUM)
+                        .setDampingRatio(SpringForce.DAMPING_RATIO_MEDIUM_BOUNCY))
+                .setMinValue(0)
+                .setMaxValue(maxScroll)
+                .setMinimumVisibleChange(1f)
+                .addUpdateListener((animation, value, velocity) -> {
+                    int nextScroll = Math.round(value);
+                    scrollBy(nextScroll - lastScroll[0], 0);
+                    lastScroll[0] = nextScroll;
+                });
+        mPageSnapAnimation.start();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        if (mPageSnapAnimation != null) {
+            mPageSnapAnimation.cancel();
+            mPageSnapAnimation = null;
+        }
+        super.onDetachedFromWindow();
+    }
+
     @Override
     public void onScrollStateChanged(int state) {
         super.onScrollStateChanged(state);
+
+        if (mHorizontalPagingEnabled) {
+            if (state == SCROLL_STATE_DRAGGING) {
+                requestFocus();
+                ActivityContext.lookupContext(getContext()).hideKeyboard();
+            }
+            return;
+        }
 
         StatsLogManager mgr = ActivityContext.lookupContext(getContext()).getStatsLogManager();
         switch (state) {
