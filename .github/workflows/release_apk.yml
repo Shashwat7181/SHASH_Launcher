@@ -11,7 +11,7 @@ on:
   workflow_call:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-release-apk:
@@ -27,6 +27,24 @@ jobs:
           java-version: 21
 
       - uses: gradle/actions/setup-gradle@v6
+
+      - name: Select monotonic release version code
+        id: version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          latest_body="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '[.[] | select(.draft == false and .prerelease == false)][0].body // ""')"
+          previous_code="$(printf '%s\n' "$latest_body" | sed -nE 's/^Version code: ([0-9]+)$/\1/p' | head -n 1)"
+          previous_code="${previous_code:-1}"
+          version_code="$GITHUB_RUN_NUMBER"
+          if (( version_code <= previous_code )); then
+            version_code=$((previous_code + 1))
+          fi
+          echo "LAUNCHER_VERSION_CODE=$version_code" >> "$GITHUB_ENV"
+          echo "version_code=$version_code" >> "$GITHUB_OUTPUT"
 
       - name: Prepare signing key
         id: prepare-signing-key
@@ -117,3 +135,32 @@ jobs:
           path: build/outputs/apk/lawnWithQuickstepPlay/release/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Prepare GitHub Release notes
+        if: steps.prepare-signing-key.outputs.signing_mode == 'persistent'
+        shell: bash
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+        run: |
+          {
+            printf 'Version code: %s\n' "$VERSION_CODE"
+            printf 'Version name: 1.0\n\n'
+            cat GITHUB_CHANGELOG.md
+          } > "$RUNNER_TEMP/release-notes.md"
+
+      - name: Publish signed APK to GitHub Releases
+        if: steps.prepare-signing-key.outputs.signing_mode == 'persistent'
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v1.0.${{ steps.version.outputs.version_code }}
+          name: Shashwat Launcher 1.0.${{ steps.version.outputs.version_code }}
+          body_path: ${{ runner.temp }}/release-notes.md
+          draft: false
+          prerelease: false
+          make_latest: true
+          files: build/outputs/apk/lawnWithQuickstepPlay/release/ShashwatLauncher.1.0.play.release.apk
+
+      - name: Explain skipped release publishing
+        if: steps.prepare-signing-key.outputs.signing_mode != 'persistent'
+        run: |
+          echo "::warning::The APK was uploaded as a workflow artifact only. Configure all four ANDROID_SIGNING_* secrets to publish update-compatible GitHub Releases."

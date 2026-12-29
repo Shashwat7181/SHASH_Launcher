@@ -169,6 +169,7 @@ public class LauncherClient {
     public final void onResume() {
         if (!mDestroyed) {
             mActivityState |= 2;
+            connect();
             if (mOverlay != null && mLayoutParams != null) {
                 try {
                     if (apiVersion < 4) {

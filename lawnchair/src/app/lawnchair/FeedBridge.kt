@@ -69,7 +69,11 @@ class FeedBridge(private val context: Context) {
     private fun customBridgeAvailable() = customBridgeOrNull()?.isAvailable() == true
 
     fun isInstalled(): Boolean {
-        return customBridgeAvailable() || !shouldUseFeed || bridgePackages.any { it.isAvailable() }
+        return hasAvailableProvider() || !shouldUseFeed
+    }
+
+    fun hasAvailableProvider(): Boolean {
+        return customBridgeAvailable() || bridgePackages.any { it.isAvailable() }
     }
 
     fun resolveSmartspace(): String {

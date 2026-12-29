@@ -243,42 +243,43 @@ class SoftwareUpdateManager private constructor(context: Context) {
     }
 
     private fun fetchUpdate(): LauncherUpdate {
-        return try {
-            fetchUpdateFrom(BACKEND_UPDATE_URL)
-        } catch (primaryException: Exception) {
-            Log.w(TAG, "Launcher backend update feed unavailable; using GitHub fallback", primaryException)
-            try {
-                fetchUpdateFrom(GITHUB_VERSION_URL)
-            } catch (fallbackException: Exception) {
-                fallbackException.addSuppressed(primaryException)
-                throw fallbackException
-            }
-        }
-    }
-
-    private fun fetchUpdateFrom(baseUrl: String): LauncherUpdate {
-        val connection = URL("$baseUrl?t=${System.currentTimeMillis()}")
+        val connection = URL("$GITHUB_RELEASE_URL?t=${System.currentTimeMillis()}")
             .openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = NETWORK_TIMEOUT_MS
             connection.readTimeout = NETWORK_TIMEOUT_MS
             connection.useCaches = false
             connection.requestMethod = "GET"
-            connection.setRequestProperty("Accept", "application/json")
+            connection.setRequestProperty("Accept", "application/vnd.github+json")
+            connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+            connection.setRequestProperty("User-Agent", "Shashwat-Launcher-Updater")
             connection.setRequestProperty("Cache-Control", "no-cache, no-store")
-            connection.setRequestProperty("Pragma", "no-cache")
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
                 throw IOException("Update check returned HTTP ${connection.responseCode}")
             }
-            val json = JSONObject(connection.inputStream.use { readLimited(it, MAX_VERSION_JSON_BYTES) })
-            val versionCode = json.optLong("versionCode", json.optLong("version_code", -1L))
-            if (versionCode < 1L) throw IOException("Update feed has an invalid versionCode")
+            val release = JSONObject(connection.inputStream.use { readLimited(it, MAX_VERSION_JSON_BYTES) })
+            val body = release.optString("body")
+            val versionCode = RELEASE_VERSION_CODE.find(body)?.groupValues?.get(1)?.toLongOrNull()
+                ?: throw IOException("Latest GitHub release has no valid versionCode")
+            if (versionCode < 1L) throw IOException("Latest GitHub release has an invalid versionCode")
+            val apkAsset = release.optJSONArray("assets")
+                ?.let { assets ->
+                    (0 until assets.length())
+                        .map { assets.getJSONObject(it) }
+                        .singleOrNull { it.optString("name") == APK_ASSET_NAME }
+                }
+                ?: throw IOException("Latest GitHub release has no launcher APK asset")
+            val apkUrl = apkAsset.optString("browser_download_url").trim()
+            if (!isAllowedDownloadUrl(apkUrl)) {
+                throw IOException("Latest GitHub release has an invalid APK download URL")
+            }
             return LauncherUpdate(
                 versionCode = versionCode,
-                versionName = json.optString("versionName", json.optString("version_name", versionCode.toString()))
-                    .take(MAX_VERSION_NAME_LENGTH),
-                changelog = json.optString("changelog").take(MAX_CHANGELOG_LENGTH),
-                apkUrl = json.optString("apkUrl", json.optString("apk_url")).trim(),
+                versionName = RELEASE_VERSION_NAME.find(body)?.groupValues?.get(1)
+                    ?.take(MAX_VERSION_NAME_LENGTH)
+                    ?: release.optString("tag_name", versionCode.toString()).take(MAX_VERSION_NAME_LENGTH),
+                changelog = body.replace(RELEASE_METADATA_LINES, "").trim().take(MAX_CHANGELOG_LENGTH),
+                apkUrl = apkUrl,
             )
         } finally {
             connection.disconnect()
@@ -331,10 +332,12 @@ class SoftwareUpdateManager private constructor(context: Context) {
 
     companion object {
         private const val TAG = "SoftwareUpdateManager"
-        private const val BACKEND_UPDATE_URL =
-            "https://django-backened-portfolio.onrender.com/api/launcher/update/"
-        private const val GITHUB_VERSION_URL =
-            "https://raw.githubusercontent.com/Shashwat7181/SHASH_Launcher/main/update/version.json"
+        private const val GITHUB_RELEASE_URL =
+            "https://api.github.com/repos/Shashwat7181/SHASH_Launcher/releases/latest"
+        private const val APK_ASSET_NAME = "ShashwatLauncher.1.0.play.release.apk"
+        private val RELEASE_VERSION_CODE = Regex("""(?im)^Version code:\s*(\d+)\s*$""")
+        private val RELEASE_VERSION_NAME = Regex("""(?im)^Version name:\s*(.+?)\s*$""")
+        private val RELEASE_METADATA_LINES = Regex("""(?im)^Version (?:code|name):.*(?:\r?\n)?""")
         private const val PREFERENCES_NAME = "software_update"
         private const val KEY_DOWNLOAD_ID = "download_id"
         private const val KEY_DOWNLOAD_VERSION_CODE = "download_version_code"
@@ -348,9 +351,7 @@ class SoftwareUpdateManager private constructor(context: Context) {
         private const val MAX_CHANGELOG_LENGTH = 8_000
         private const val DOWNLOAD_POLL_INTERVAL_MS = 500L
         private val ALLOWED_DOWNLOAD_HOSTS = setOf(
-            "django-backened-portfolio.onrender.com",
             "github.com",
-            "raw.githubusercontent.com",
             "release-assets.githubusercontent.com",
             "objects.githubusercontent.com",
             "githubusercontent.com",

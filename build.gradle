@@ -135,9 +135,11 @@ final def buildCommit = providers.exec {
 }.standardOutput.asText.get().trim()
 
 final def githubRunNumber = System.getenv("GITHUB_RUN_NUMBER")
-final def buildVersionCode = githubRunNumber != null && githubRunNumber.isInteger()
-        && githubRunNumber.toInteger() > 0
-        ? githubRunNumber.toInteger()
+final def launcherVersionCode = System.getenv("LAUNCHER_VERSION_CODE")
+final def configuredVersionCode = launcherVersionCode != null ? launcherVersionCode : githubRunNumber
+final def buildVersionCode = configuredVersionCode != null && configuredVersionCode.isInteger()
+        && configuredVersionCode.toInteger() > 0
+        ? configuredVersionCode.toInteger()
         : 1
 final def versionDisplayName = "1.0"
 final def majorVersion = "1"
