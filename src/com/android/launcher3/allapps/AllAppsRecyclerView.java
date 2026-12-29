@@ -35,6 +35,7 @@ import static com.android.launcher3.util.LogConfig.SEARCH_LOGGING;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.os.SystemClock;
 import android.util.AttributeSet;
 import android.util.Log;
 import android.view.LayoutInflater;
@@ -74,6 +75,7 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
     protected static final String TAG = "AllAppsRecyclerView";
     private static final boolean DEBUG = false;
     private static final boolean DEBUG_LATENCY = Utilities.isPropertyEnabled(SEARCH_LOGGING);
+    private static final float PAGE_FLING_VELOCITY_DP_PER_SECOND = 900f;
     private Consumer<View> mChildAttachedConsumer;
 
     protected final int mNumAppsPerRow;
@@ -85,6 +87,8 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
     private PageIndicatorDots mPageIndicator;
     private SpringAnimation mPageSnapAnimation;
     private int mLastPageCount = -1;
+    private long mLastHorizontalScrollTime;
+    private float mLastHorizontalScrollVelocity;
 
     public AlphabeticalAppsList<?> mApps;
 
@@ -249,6 +253,18 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
     private final OnScrollListener mPageScrollListener = new OnScrollListener() {
         @Override
         public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+            if (mPageSnapAnimation == null || !mPageSnapAnimation.isRunning()) {
+                long now = SystemClock.uptimeMillis();
+                if (mLastHorizontalScrollTime > 0 && dx != 0) {
+                    long elapsed = now - mLastHorizontalScrollTime;
+                    if (elapsed > 0) {
+                        float velocity = dx * 1000f / elapsed;
+                        mLastHorizontalScrollVelocity =
+                                0.65f * mLastHorizontalScrollVelocity + 0.35f * velocity;
+                    }
+                }
+                mLastHorizontalScrollTime = now;
+            }
             updatePageIndicator();
         }
 
@@ -256,6 +272,10 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
         public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
             if (newState == SCROLL_STATE_DRAGGING && mPageSnapAnimation != null) {
                 mPageSnapAnimation.cancel();
+            }
+            if (newState == SCROLL_STATE_DRAGGING) {
+                mLastHorizontalScrollVelocity = 0;
+                mLastHorizontalScrollTime = SystemClock.uptimeMillis();
             } else if (newState == SCROLL_STATE_IDLE) {
                 snapToPage();
             }
@@ -263,7 +283,7 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
     };
 
     private void snapToPage() {
-        int extent = computeHorizontalScrollExtent();
+        int extent = getHorizontalPageExtent();
         int range = computeHorizontalScrollRange();
         int maxScroll = Math.max(0, range - extent);
         if (extent == 0 || maxScroll == 0) {
@@ -271,8 +291,18 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
             return;
         }
         float currentScroll = computeHorizontalScrollOffset();
-        float targetScroll = Math.min(maxScroll, Math.round(currentScroll / extent) * extent);
+        float pagePosition = currentScroll / extent;
+        int targetPage = Math.round(pagePosition);
+        float flingVelocityThreshold = PAGE_FLING_VELOCITY_DP_PER_SECOND
+                * getResources().getDisplayMetrics().density;
+        if (Math.abs(mLastHorizontalScrollVelocity) >= flingVelocityThreshold) {
+            targetPage = mLastHorizontalScrollVelocity > 0
+                    ? (int) Math.floor(pagePosition) + 1
+                    : (int) Math.ceil(pagePosition) - 1;
+        }
+        float targetScroll = Math.min(maxScroll, Math.max(0, targetPage * extent));
         if (Math.abs(currentScroll - targetScroll) < 1f) {
+            mLastHorizontalScrollVelocity = 0;
             updatePageIndicator();
             return;
         }
@@ -285,6 +315,8 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
                 .setSpring(new SpringForce(targetScroll)
                         .setStiffness(1200f)
                         .setDampingRatio(0.82f))
+                .setStartVelocity(Math.max(-extent * 4f,
+                        Math.min(extent * 4f, mLastHorizontalScrollVelocity)))
                 .setMinValue(0)
                 .setMaxValue(maxScroll)
                 .setMinimumVisibleChange(1f)
@@ -293,7 +325,12 @@ public class AllAppsRecyclerView extends FastScrollRecyclerView {
                     scrollBy(nextScroll - lastScroll[0], 0);
                     lastScroll[0] = nextScroll;
                 });
+        mLastHorizontalScrollVelocity = 0;
         mPageSnapAnimation.start();
+    }
+
+    private int getHorizontalPageExtent() {
+        return Math.max(1, getWidth() - getPaddingLeft() - getPaddingRight());
     }
 
     @Override
