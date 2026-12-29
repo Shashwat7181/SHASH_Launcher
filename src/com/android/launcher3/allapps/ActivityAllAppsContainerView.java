@@ -247,7 +247,9 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         mShowDrawerPageIndicator = PreferenceCacheExtensionsKt.firstCached(
                 pref2.getShowDrawerPageIndicator());
         
-        mScrimColor = ColorTokens.AllAppsScrimColor.resolveColor(context);
+        mScrimColor = mHorizontalPagedDrawer
+                ? LawnchairUtilsKt.getHorizontalPagedDrawerBackgroundColor(context)
+                : ColorTokens.AllAppsScrimColor.resolveColor(context);
         mHeaderThreshold = getResources().getDimensionPixelSize(
                 R.dimen.dynamic_grid_cell_border_spacing);
         mHeaderProtectionColor = ColorTokens.AllAppsHeaderProtectionColor.resolveColor(context);
@@ -1005,6 +1007,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         return mCachedBottomSheetBgColor;
     }
 
+    public boolean isHorizontalPagedDrawerEnabled() {
+        return mHorizontalPagedDrawer;
+    }
+
     // LC-Note: This is getBottomSheetBackgroundColor() in AOSP, but we refactor it to cache our prefs.
     private boolean updateBottomSheetBackgroundColor() {
         return updateBottomSheetBackgroundColor(mActivityContext.isAllAppsBackgroundBlurEnabled());
@@ -1012,15 +1018,20 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
     // LC-Note: For listener to avoid querying stale value.
     private boolean updateBottomSheetBackgroundColor(boolean blurEnabled) {
-        int defaultColor;
-        if (!Flags.allAppsBlur()) {
-            defaultColor = mBottomSheetBackgroundColorLegacy;
-        } else if (!blurEnabled) {
-            defaultColor = mBottomSheetBackgroundColorBlurFallback;
+        int newColor;
+        if (mHorizontalPagedDrawer) {
+            newColor = LawnchairUtilsKt.getHorizontalPagedDrawerBackgroundColor(mActivityContext);
         } else {
-            defaultColor = mBottomSheetBackgroundColorOverBlur;
+            int defaultColor;
+            if (!Flags.allAppsBlur()) {
+                defaultColor = mBottomSheetBackgroundColorLegacy;
+            } else if (!blurEnabled) {
+                defaultColor = mBottomSheetBackgroundColorBlurFallback;
+            } else {
+                defaultColor = mBottomSheetBackgroundColorOverBlur;
+            }
+            newColor = LawnchairUtilsKt.getAllAppsBackgroundColor(mActivityContext, defaultColor);
         }
-        int newColor = LawnchairUtilsKt.getAllAppsBackgroundColor(mActivityContext, defaultColor);
         if (mCachedBottomSheetBgColor != newColor) {
             mCachedBottomSheetBgColor = newColor;
             return true;
