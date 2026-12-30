@@ -2,11 +2,11 @@ package app.lawnchair.smartspace.provider
 
 import android.app.Activity
 import android.content.Context
-import app.lawnchair.smartspace.model.SmartspaceAction
-import app.lawnchair.smartspace.model.SmartspaceTarget
+import app.lawnchair.data.smartspacer.SmartspacerPluginDiscovery
 import app.lawnchair.data.smartspacer.SmartspacerRegistry
 import app.lawnchair.data.smartspacer.SmartspacerTargetEntity
-import app.lawnchair.data.smartspacer.SmartspacerPluginDiscovery
+import app.lawnchair.smartspace.model.SmartspaceAction
+import app.lawnchair.smartspace.model.SmartspaceTarget
 import app.lawnchair.ui.preferences.PreferenceActivity
 import app.lawnchair.ui.preferences.navigation.Smartspace
 import app.lawnchair.util.dropWhileBusy
@@ -102,7 +102,8 @@ class SmartspaceProvider @Inject constructor(
     }
 
     override fun close() {
-        TODO("Not yet implemented")
+        pluginDiscovery.stop()
+        registry.close()
     }
 
     companion object {

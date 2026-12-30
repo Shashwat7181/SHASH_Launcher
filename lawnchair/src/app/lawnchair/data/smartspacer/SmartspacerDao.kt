@@ -10,6 +10,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.RawQuery
+import androidx.room.Transaction
 import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
 
@@ -47,6 +48,18 @@ interface SmartspacerDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertPlugin(plugin: SmartspacerPluginEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertPlugins(plugins: List<SmartspacerPluginEntity>)
+
+    @Query("DELETE FROM SmartspacerPlugins")
+    suspend fun deleteAllPlugins()
+
+    @Transaction
+    suspend fun replacePlugins(plugins: List<SmartspacerPluginEntity>) {
+        deleteAllPlugins()
+        upsertPlugins(plugins)
+    }
 
     @Query("DELETE FROM SmartspacerPlugins WHERE packageName = :packageName")
     suspend fun deletePlugin(packageName: String)

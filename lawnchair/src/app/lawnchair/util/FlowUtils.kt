@@ -43,8 +43,21 @@ fun broadcastReceiverFlow(context: Context, filter: IntentFilter) = callbackFlow
             trySend(intent)
         }
     }
-    context.registerReceiver(receiver, filter)
-    awaitClose { context.unregisterReceiver(receiver) }
+    val sticky = runCatching { context.registerReceiver(null, filter) }.getOrNull()
+    trySend(sticky ?: Intent())
+    runCatching {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            context.registerReceiver(receiver, filter)
+        }
+    }.onFailure {
+        close(it)
+    }
+    awaitClose {
+        runCatching { context.unregisterReceiver(receiver) }
+    }
 }
 
 fun <T> Flow<T>.dropWhileBusy(): Flow<T> = channelFlow {

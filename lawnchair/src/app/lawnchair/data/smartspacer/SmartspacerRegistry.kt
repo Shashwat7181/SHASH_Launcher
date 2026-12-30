@@ -9,17 +9,18 @@ import android.content.Context
 import app.lawnchair.data.AppDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
 class SmartspacerRegistry(context: Context) {
     private val dao = AppDatabase.INSTANCE.get(context).smartspacerDao()
-    private val scope = CoroutineScope(Dispatchers.IO)
+    private var scope = CoroutineScope(Dispatchers.IO)
 
     val targets: Flow<List<SmartspacerTargetEntity>> =
         dao.getEnabledTargets().shareIn(scope, SharingStarted.WhileSubscribed(), replay = 1)
@@ -63,12 +64,15 @@ class SmartspacerRegistry(context: Context) {
         scope.launch { dao.upsertPlugin(plugin) }
     }
 
+    fun replacePlugins(plugins: List<SmartspacerPluginEntity>) {
+        scope.launch { dao.replacePlugins(plugins) }
+    }
+
     fun removePlugin(packageName: String) {
         scope.launch { dao.deletePlugin(packageName) }
     }
 
-    fun requirements(targetId: String): Flow<List<SmartspacerRequirementEntity>> =
-        dao.getRequirements(targetId)
+    fun requirements(targetId: String): Flow<List<SmartspacerRequirementEntity>> = dao.getRequirements(targetId)
 
     suspend fun exportBackupJson(): String {
         val json = JSONObject()
@@ -88,5 +92,9 @@ class SmartspacerRegistry(context: Context) {
         }
         json.put("targets", targetArray)
         return json.toString()
+    }
+
+    fun close() {
+        scope.cancel()
     }
 }

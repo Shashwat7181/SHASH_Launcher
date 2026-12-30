@@ -11,16 +11,22 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 class SmartspacerPluginDiscovery(private val context: Context) {
     private val registry = SmartspacerRegistry(context)
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val started = AtomicBoolean(false)
+    private val registeredReceiver = AtomicBoolean(false)
 
     fun start() {
+        if (!started.compareAndSet(false, true)) return
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         refresh()
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
@@ -28,13 +34,35 @@ class SmartspacerPluginDiscovery(private val context: Context) {
             addAction(Intent.ACTION_PACKAGE_CHANGED)
             addDataScheme("package")
         }
-        context.registerReceiver(packageReceiver, filter)
+        val registered = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.registerReceiver(packageReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("DEPRECATION")
+                context.registerReceiver(packageReceiver, filter)
+            }
+        }.isSuccess
+        if (!registered) {
+            started.set(false)
+            scope.cancel()
+            return
+        }
+        registeredReceiver.set(true)
+    }
+
+    fun stop() {
+        if (!started.compareAndSet(true, false)) return
+        if (registeredReceiver.compareAndSet(true, false)) {
+            runCatching { context.unregisterReceiver(packageReceiver) }
+        }
+        scope.cancel()
+        registry.close()
     }
 
     fun refresh() {
         scope.launch {
             val packageManager = context.packageManager
-            val providers = mutableListOf<String>()
+            val providers = mutableListOf<SmartspacerPluginEntity>()
             PROVIDER_ACTIONS.forEach { action ->
                 val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     packageManager.queryIntentContentProviders(
@@ -55,16 +83,15 @@ class SmartspacerPluginDiscovery(private val context: Context) {
                             ),
                         ).toString()
                     }.getOrElse { packageName }
-                    registry.registerPlugin(
+                    providers +=
                         SmartspacerPluginEntity(
                             packageName = packageName,
                             authorityPrefix = provider.authority.orEmpty(),
                             label = label,
-                        ),
-                    )
+                        )
                 }
-                providers += resolved.mapNotNull { it.providerInfo?.packageName }
             }
+            registry.replacePlugins(providers.distinctBy { it.packageName })
         }
     }
 

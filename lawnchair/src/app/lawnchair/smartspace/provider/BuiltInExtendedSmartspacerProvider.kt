@@ -5,6 +5,7 @@
 
 package app.lawnchair.smartspace.provider
 
+import android.app.Activity
 import android.app.AppOpsManager
 import android.app.usage.UsageStatsManager
 import android.content.Context
@@ -12,6 +13,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.drawable.Icon
 import android.os.Process
+import android.provider.Settings
 import android.service.notification.StatusBarNotification
 import app.lawnchair.NotificationManager
 import app.lawnchair.getAppName
@@ -21,10 +23,12 @@ import app.lawnchair.smartspace.model.SmartspaceTarget
 import app.lawnchair.ui.preferences.components.isNotificationServiceEnabled
 import app.lawnchair.util.broadcastReceiverFlow
 import com.android.launcher3.R
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class BuiltInNotificationProvider(context: Context) :
     SmartspaceDataSource(
@@ -33,6 +37,10 @@ class BuiltInNotificationProvider(context: Context) :
         { smartspaceNotifications },
     ) {
     override suspend fun requiresSetup(): Boolean = !isNotificationServiceEnabled(context)
+
+    override suspend fun startSetup(activity: Activity) {
+        activity.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+    }
 
     override val internalTargets = callbackFlow {
         if (!isNotificationServiceEnabled(context)) {
@@ -108,7 +116,9 @@ class BuiltInDigitalWellbeingProvider(context: Context) :
             addAction(Intent.ACTION_USER_PRESENT)
         },
     ).map {
-        listOfNotNull(loadUsageTarget())
+        withContext(Dispatchers.IO) {
+            listOfNotNull(loadUsageTarget())
+        }
     }
 
     private fun loadUsageTarget(): SmartspaceTarget? {

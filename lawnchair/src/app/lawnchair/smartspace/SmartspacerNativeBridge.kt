@@ -17,10 +17,9 @@ object SmartspacerNativeBridge {
         }.getOrDefault(false)
     }
 
-    fun getNativeStatus(context: Context): String =
-        if (isNativeSmartspaceAvailable(context)) {
-            "Native Smartspace API available"
-        } else {
-            "Native Smartspace API unavailable; using built-in provider"
-        }
+    fun getNativeStatus(context: Context): String = if (isNativeSmartspaceAvailable(context)) {
+        "Native Smartspace API available"
+    } else {
+        "Native Smartspace API unavailable; using built-in provider"
+    }
 }

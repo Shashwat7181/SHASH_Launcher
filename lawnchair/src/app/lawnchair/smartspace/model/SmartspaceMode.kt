@@ -65,6 +65,5 @@ object Smartspacer : SmartspaceMode(
 ) {
     override fun toString(): String = "smartspacer"
 
-    override fun isAvailable(context: Context): Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+    override fun isAvailable(context: Context): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
 }

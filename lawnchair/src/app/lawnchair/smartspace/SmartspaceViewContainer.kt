@@ -10,9 +10,9 @@ import android.view.View
 import android.widget.FrameLayout
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.launcher
+import app.lawnchair.smartspace.SmartspacerExpandedPanelController
 import app.lawnchair.ui.preferences.PreferenceActivity
 import app.lawnchair.ui.preferences.navigation.Smartspace
-import app.lawnchair.smartspace.SmartspacerExpandedPanelController
 import com.android.launcher3.CheckLongPressHelper
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.R

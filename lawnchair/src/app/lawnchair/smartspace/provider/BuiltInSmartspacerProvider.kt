@@ -26,7 +26,9 @@ import app.lawnchair.util.broadcastReceiverFlow
 import com.android.launcher3.R
 import java.util.Calendar
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 class BuiltInGreetingProvider(context: Context) :
     SmartspaceDataSource(
@@ -130,7 +132,9 @@ class BuiltInCalendarProvider(context: Context) :
             addAction(Intent.ACTION_PROVIDER_CHANGED)
         },
     ).map {
-        listOfNotNull(loadNextEvent())
+        withContext(Dispatchers.IO) {
+            listOfNotNull(loadNextEvent())
+        }
     }
 
     private fun loadNextEvent(): SmartspaceTarget? {
