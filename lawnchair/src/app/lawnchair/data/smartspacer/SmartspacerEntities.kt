@@ -1,6 +1,6 @@
 /*
  * Copyright (c) 2026 Shashwat Mishra. All rights reserved.
- * Inbuilt Smartspacer target and plugin registry entities.
+ * Inbuilt Shashwat Smartspace target and plugin registry entities.
  */
 
 package app.lawnchair.data.smartspacer

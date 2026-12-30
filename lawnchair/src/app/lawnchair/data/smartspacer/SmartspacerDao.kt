@@ -1,6 +1,6 @@
 /*
  * Copyright (c) 2026 Shashwat Mishra. All rights reserved.
- * Inbuilt Smartspacer registry persistence.
+ * Inbuilt Shashwat Smartspace registry persistence.
  */
 
 package app.lawnchair.data.smartspacer

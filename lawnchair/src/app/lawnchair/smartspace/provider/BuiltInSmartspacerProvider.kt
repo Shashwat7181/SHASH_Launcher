@@ -1,6 +1,6 @@
 /*
  * Copyright (c) 2026 Shashwat Mishra. All rights reserved.
- * Lightweight built-in Smartspacer providers for Shashwat Launcher.
+ * Lightweight built-in Shashwat Smartspace providers for Shashwat Launcher.
  */
 
 package app.lawnchair.smartspace.provider

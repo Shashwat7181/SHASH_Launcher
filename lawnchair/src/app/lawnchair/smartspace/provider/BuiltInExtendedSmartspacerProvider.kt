@@ -1,6 +1,6 @@
 /*
  * Copyright (c) 2026 Shashwat Mishra. All rights reserved.
- * Inbuilt Smartspacer-compatible notification and wellbeing providers.
+ * Inbuilt Shashwat Smartspace notification and wellbeing providers.
  */
 
 package app.lawnchair.smartspace.provider

@@ -1,6 +1,6 @@
 /*
  * Copyright (c) 2026 Shashwat Mishra. All rights reserved.
- * Inbuilt expanded Smartspacer panel for Shashwat Launcher.
+ * Inbuilt expanded Shashwat Smartspace panel for Shashwat Launcher.
  */
 
 package app.lawnchair.smartspace
@@ -99,7 +99,7 @@ private fun ExpandedSmartspacerScreen(onClose: () -> Unit) {
         ) {
             item(key = "header") {
                 Text(
-                    text = "Shashwat Smartspacer",
+                    text = "Shashwat Smartspace",
                     modifier = Modifier.padding(bottom = 4.dp),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
