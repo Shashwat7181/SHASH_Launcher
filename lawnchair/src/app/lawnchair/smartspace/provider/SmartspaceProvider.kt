@@ -6,6 +6,7 @@ import app.lawnchair.smartspace.model.SmartspaceAction
 import app.lawnchair.smartspace.model.SmartspaceTarget
 import app.lawnchair.data.smartspacer.SmartspacerRegistry
 import app.lawnchair.data.smartspacer.SmartspacerTargetEntity
+import app.lawnchair.data.smartspacer.SmartspacerPluginDiscovery
 import app.lawnchair.ui.preferences.PreferenceActivity
 import app.lawnchair.ui.preferences.navigation.Smartspace
 import app.lawnchair.util.dropWhileBusy
@@ -27,6 +28,7 @@ class SmartspaceProvider @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : SafeCloseable {
     private val registry = SmartspacerRegistry(context)
+    private val pluginDiscovery = SmartspacerPluginDiscovery(context)
 
     val dataSources = listOf(
         SmartspaceWidgetReader(context),
@@ -43,6 +45,7 @@ class SmartspaceProvider @Inject constructor(
     )
 
     init {
+        pluginDiscovery.start()
         registry.registerTargets(
             dataSources.mapIndexed { index, source ->
                 SmartspacerTargetEntity(
