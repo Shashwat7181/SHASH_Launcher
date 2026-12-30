@@ -12,6 +12,7 @@ import app.lawnchair.LawnchairLauncher
 import app.lawnchair.launcher
 import app.lawnchair.ui.preferences.PreferenceActivity
 import app.lawnchair.ui.preferences.navigation.Smartspace
+import app.lawnchair.smartspace.SmartspacerExpandedPanelController
 import com.android.launcher3.CheckLongPressHelper
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.R
@@ -23,6 +24,7 @@ class SmartspaceViewContainer @JvmOverloads constructor(
     attrs: AttributeSet? = null,
     private val previewMode: Boolean = false,
 ) : FrameLayout(context, attrs) {
+    private val expandedPanel = SmartspacerExpandedPanelController(context)
 
     private val longPressHelper = CheckLongPressHelper(this) { performLongClick() }
     private val smartspaceView: View
@@ -48,7 +50,12 @@ class SmartspaceViewContainer @JvmOverloads constructor(
         val launcher = context.launcher
         val pos = Rect()
         launcher.dragLayer.getDescendantRectRelativeToSelf(smartspaceView, pos)
-        OptionsPopupView.show<LawnchairLauncher>(launcher, RectF(pos), listOf(getCustomizeOption()), true)
+        OptionsPopupView.show<LawnchairLauncher>(
+            launcher,
+            RectF(pos),
+            listOf(getExpandedOption(), getCustomizeOption()),
+            true,
+        )
     }
 
     private fun getCustomizeOption() = OptionsPopupView.OptionItem(
@@ -58,6 +65,16 @@ class SmartspaceViewContainer @JvmOverloads constructor(
         StatsLogManager.LauncherEvent.IGNORE,
     ) {
         context.startActivity(PreferenceActivity.createIntent(context, Smartspace))
+        true
+    }
+
+    private fun getExpandedOption() = OptionsPopupView.OptionItem(
+        context,
+        R.string.smartspacer_expanded_view,
+        R.drawable.ic_setting,
+        StatsLogManager.LauncherEvent.IGNORE,
+    ) {
+        expandedPanel.open()
         true
     }
 
@@ -74,5 +91,10 @@ class SmartspaceViewContainer @JvmOverloads constructor(
     override fun cancelLongPress() {
         super.cancelLongPress()
         longPressHelper.cancelLongPress()
+    }
+
+    override fun onDetachedFromWindow() {
+        expandedPanel.close()
+        super.onDetachedFromWindow()
     }
 }

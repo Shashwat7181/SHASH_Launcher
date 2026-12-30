@@ -12,7 +12,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 
 class SmartspacerRegistry(context: Context) {
     private val dao = AppDatabase.INSTANCE.get(context).smartspacerDao()
@@ -66,4 +69,24 @@ class SmartspacerRegistry(context: Context) {
 
     fun requirements(targetId: String): Flow<List<SmartspacerRequirementEntity>> =
         dao.getRequirements(targetId)
+
+    suspend fun exportBackupJson(): String {
+        val json = JSONObject()
+        val targets = dao.getEnabledTargets().first()
+        val targetArray = JSONArray()
+        targets.forEach { target ->
+            targetArray.put(
+                JSONObject()
+                    .put("id", target.id)
+                    .put("authority", target.authority)
+                    .put("packageName", target.packageName)
+                    .put("label", target.label)
+                    .put("configurationJson", target.configurationJson)
+                    .put("enabled", target.enabled)
+                    .put("rank", target.rank),
+            )
+        }
+        json.put("targets", targetArray)
+        return json.toString()
+    }
 }
