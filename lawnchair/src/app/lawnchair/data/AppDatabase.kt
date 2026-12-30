@@ -12,23 +12,42 @@ import app.lawnchair.data.folder.FolderItemEntity
 import app.lawnchair.data.folder.service.FolderDao
 import app.lawnchair.data.iconoverride.IconOverride
 import app.lawnchair.data.iconoverride.IconOverrideDao
+import app.lawnchair.data.smartspacer.SmartspacerComplicationEntity
+import app.lawnchair.data.smartspacer.SmartspacerDao
+import app.lawnchair.data.smartspacer.SmartspacerPluginEntity
+import app.lawnchair.data.smartspacer.SmartspacerRequirementEntity
+import app.lawnchair.data.smartspacer.SmartspacerTargetEntity
 import app.lawnchair.data.wallpaper.Wallpaper
 import app.lawnchair.data.wallpaper.service.WallpaperDao
 import app.lawnchair.util.MainThreadInitializedObject
 import kotlinx.coroutines.runBlocking
 
-@Database(entities = [IconOverride::class, Wallpaper::class, FolderInfoEntity::class, FolderItemEntity::class], version = 3)
+@Database(
+    entities = [
+        IconOverride::class,
+        Wallpaper::class,
+        FolderInfoEntity::class,
+        FolderItemEntity::class,
+        SmartspacerTargetEntity::class,
+        SmartspacerComplicationEntity::class,
+        SmartspacerRequirementEntity::class,
+        SmartspacerPluginEntity::class,
+    ],
+    version = 4,
+)
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
 
     abstract fun iconOverrideDao(): IconOverrideDao
     abstract fun wallpaperDao(): WallpaperDao
     abstract fun folderDao(): FolderDao
+    abstract fun smartspacerDao(): SmartspacerDao
 
     suspend fun checkpoint() {
         iconOverrideDao().checkpoint(SimpleSQLiteQuery("pragma wal_checkpoint(full)"))
         wallpaperDao().checkpoint(SimpleSQLiteQuery("pragma wal_checkpoint(full)"))
         folderDao().checkpoint(SimpleSQLiteQuery("pragma wal_checkpoint(full)"))
+        smartspacerDao().checkpoint(SimpleSQLiteQuery("pragma wal_checkpoint(full)"))
     }
 
     fun checkpointSync() {
@@ -89,12 +108,43 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `SmartspacerTargets` (" +
+                        "`id` TEXT NOT NULL PRIMARY KEY, `authority` TEXT NOT NULL, `packageName` TEXT NOT NULL, " +
+                        "`label` TEXT NOT NULL, `configurationJson` TEXT NOT NULL, `enabled` INTEGER NOT NULL, " +
+                        "`rank` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)",
+                )
+                database.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `SmartspacerComplications` (" +
+                        "`id` TEXT NOT NULL PRIMARY KEY, `authority` TEXT NOT NULL, `packageName` TEXT NOT NULL, " +
+                        "`label` TEXT NOT NULL, `configurationJson` TEXT NOT NULL, `enabled` INTEGER NOT NULL, " +
+                        "`rank` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)",
+                )
+                database.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `SmartspacerRequirements` (" +
+                        "`id` TEXT NOT NULL PRIMARY KEY, `authority` TEXT NOT NULL, `targetId` TEXT NOT NULL, " +
+                        "`requirementType` TEXT NOT NULL, `configurationJson` TEXT NOT NULL, `enabled` INTEGER NOT NULL)",
+                )
+                database.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `SmartspacerPlugins` (" +
+                        "`packageName` TEXT NOT NULL PRIMARY KEY, `authorityPrefix` TEXT NOT NULL, `label` TEXT NOT NULL, " +
+                        "`enabled` INTEGER NOT NULL, `compatibilityJson` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL)",
+                )
+                database.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_SmartspacerRequirements_authority_targetId` " +
+                        "ON `SmartspacerRequirements` (`authority`, `targetId`)",
+                )
+            }
+        }
+
         val INSTANCE = MainThreadInitializedObject { context ->
             Room.databaseBuilder(
                 context,
                 AppDatabase::class.java,
                 "preferences",
-            ).addMigrations(MIGRATION_1_3).addMigrations(MIGRATION_2_3).build()
+            ).addMigrations(MIGRATION_1_3, MIGRATION_2_3, MIGRATION_3_4).build()
         }
     }
 }

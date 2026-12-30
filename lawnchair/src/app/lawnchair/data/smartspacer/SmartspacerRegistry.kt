@@ -1,0 +1,69 @@
+/*
+ * Copyright (c) 2026 Shashwat Mishra. All rights reserved.
+ * Inbuilt Smartspacer target and plugin registry.
+ */
+
+package app.lawnchair.data.smartspacer
+
+import android.content.Context
+import app.lawnchair.data.AppDatabase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.launch
+
+class SmartspacerRegistry(context: Context) {
+    private val dao = AppDatabase.INSTANCE.get(context).smartspacerDao()
+    private val scope = CoroutineScope(Dispatchers.IO)
+
+    val targets: Flow<List<SmartspacerTargetEntity>> =
+        dao.getEnabledTargets().shareIn(scope, SharingStarted.WhileSubscribed(), replay = 1)
+
+    val complications: Flow<List<SmartspacerComplicationEntity>> =
+        dao.getEnabledComplications().shareIn(scope, SharingStarted.WhileSubscribed(), replay = 1)
+
+    val plugins: Flow<List<SmartspacerPluginEntity>> =
+        dao.getEnabledPlugins().shareIn(scope, SharingStarted.WhileSubscribed(), replay = 1)
+
+    fun registerTarget(target: SmartspacerTargetEntity) {
+        scope.launch { dao.upsertTarget(target) }
+    }
+
+    fun registerTargets(targets: List<SmartspacerTargetEntity>) {
+        if (targets.isEmpty()) return
+        scope.launch { dao.upsertTargets(targets) }
+    }
+
+    fun removeTarget(id: String) {
+        scope.launch { dao.deleteTarget(id) }
+    }
+
+    fun registerComplication(complication: SmartspacerComplicationEntity) {
+        scope.launch { dao.upsertComplication(complication) }
+    }
+
+    fun removeComplication(id: String) {
+        scope.launch { dao.deleteComplication(id) }
+    }
+
+    fun registerRequirement(requirement: SmartspacerRequirementEntity) {
+        scope.launch { dao.upsertRequirement(requirement) }
+    }
+
+    fun removeRequirements(targetId: String) {
+        scope.launch { dao.deleteRequirements(targetId) }
+    }
+
+    fun registerPlugin(plugin: SmartspacerPluginEntity) {
+        scope.launch { dao.upsertPlugin(plugin) }
+    }
+
+    fun removePlugin(packageName: String) {
+        scope.launch { dao.deletePlugin(packageName) }
+    }
+
+    fun requirements(targetId: String): Flow<List<SmartspacerRequirementEntity>> =
+        dao.getRequirements(targetId)
+}
