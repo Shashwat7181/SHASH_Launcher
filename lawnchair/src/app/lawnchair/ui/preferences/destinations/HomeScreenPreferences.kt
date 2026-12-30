@@ -154,11 +154,11 @@ fun HomeScreenPreferences(
         }
         val feedAvailable = OverlayCallbackImpl.minusOneAvailable(LocalContext.current)
         val enableFeedAdapter = prefs2.enableFeed.getAdapter()
-        PreferenceGroup(heading = stringResource(id = R.string.minus_one)) {
+        PreferenceGroup(heading = stringResource(id = R.string.quick_feed)) {
             SwitchPreference(
                 adapter = enableFeedAdapter,
-                label = stringResource(id = R.string.minus_one_enable),
-                description = if (feedAvailable) null else stringResource(id = R.string.minus_one_unavailable),
+                label = stringResource(id = R.string.shashwat_feed_toggle),
+                description = if (feedAvailable) null else stringResource(id = R.string.shashwat_feed_unavailable),
                 enabled = feedAvailable,
             )
             ExpandAndShrink(visible = feedAvailable && enableFeedAdapter.state.value) {

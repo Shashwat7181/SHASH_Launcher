@@ -17,7 +17,6 @@ import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
 import app.lawnchair.ui.preferences.components.controls.ListPreference
 import app.lawnchair.ui.preferences.components.controls.ListPreferenceEntry
-import app.lawnchair.util.Constants.LAWNFEED_PACKAGE_NAME
 import com.android.launcher3.R
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 
@@ -29,7 +28,7 @@ data class ProviderInfo(
 
 fun getProviders(context: Context) = FeedBridge.getAvailableProviders(context).map {
     ProviderInfo(
-        name = if (it.packageName == LAWNFEED_PACKAGE_NAME) {
+        name = if (it.packageName == context.packageName) {
             context.getString(R.string.quick_feed)
         } else {
             it.loadLabel(context.packageManager).toString()

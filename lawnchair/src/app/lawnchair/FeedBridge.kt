@@ -25,13 +25,11 @@ import android.net.Uri
 import android.os.Process
 import android.util.Log
 import app.lawnchair.preferences.PreferenceManager
-import app.lawnchair.util.Constants.LAWNFEED_PACKAGE_NAME
 import app.lawnchair.util.SingletonHolder
 import app.lawnchair.util.ensureOnMainThread
 import app.lawnchair.util.getSignatureHash
 import app.lawnchair.util.useApplicationContext
 import com.android.launcher3.BuildConfig
-import com.android.launcher3.R
 import com.android.launcher3.Utilities
 import com.kieronquinn.app.smartspacer.sdk.SmartspacerConstants
 
@@ -41,8 +39,7 @@ class FeedBridge(private val context: Context) {
     private val prefs by lazy { PreferenceManager.getInstance(context) }
     private val bridgePackages by lazy {
         listOf(
-            PixelBridgeInfo("com.google.android.apps.nexuslauncher", R.integer.bridge_signature_hash),
-            BridgeInfo(LAWNFEED_PACKAGE_NAME, R.integer.lawnfeed_signature_hash),
+            InternalBridgeInfo(context.packageName),
         )
     }
 
@@ -87,7 +84,7 @@ class FeedBridge(private val context: Context) {
 
         open val supportsSmartspace = false
 
-        fun isAvailable(): Boolean {
+        open fun isAvailable(): Boolean {
             val info = context.packageManager.resolveService(
                 Intent(OVERLAY_ACTION)
                     .setPackage(packageName)
@@ -134,6 +131,7 @@ class FeedBridge(private val context: Context) {
         override val signatureHash = whitelist[packageName]?.toInt() ?: -1
         val ignoreWhitelist = prefs.ignoreFeedWhitelist.get()
         override fun isSigned(): Boolean {
+            if (packageName == context.packageName) return true
             if (signatureHash == -1 && Utilities.ATLEAST_P) {
                 val info = context.packageManager
                     .getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
@@ -148,8 +146,23 @@ class FeedBridge(private val context: Context) {
         }
     }
 
-    private inner class PixelBridgeInfo(packageName: String, signatureHashRes: Int) : BridgeInfo(packageName, signatureHashRes) {
-        override val supportsSmartspace get() = isAvailable()
+    private inner class InternalBridgeInfo(packageName: String) : BridgeInfo(packageName, 0) {
+        override fun isSigned(): Boolean = true
+
+        override fun isAvailable(): Boolean {
+            if (!super.isAvailable()) return false
+            val uri = Uri.parse("app://${context.packageName}:${Process.myUid()}")
+                .buildUpon()
+                .appendQueryParameter("v", 7.toString())
+                .appendQueryParameter("cv", 9.toString())
+                .build()
+            return context.packageManager.resolveService(
+                Intent(OVERLAY_ACTION)
+                    .setPackage(GOOGLE_FEED_PACKAGE_NAME)
+                    .setData(uri),
+                0,
+            ) != null
+        }
     }
 
     companion object : SingletonHolder<FeedBridge, Context>(
@@ -159,6 +172,7 @@ class FeedBridge(private val context: Context) {
     ) {
         private const val TAG = "FeedBridge"
         private const val OVERLAY_ACTION = "com.android.launcher3.WINDOW_OVERLAY"
+        private const val GOOGLE_FEED_PACKAGE_NAME = "com.google.android.googlequicksearchbox"
 
         private val whitelist = mutableMapOf<String, Long?>()
 

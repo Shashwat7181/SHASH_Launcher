@@ -21,11 +21,17 @@
 
 package app.lawnchair.update
 
+import android.app.AlarmManager
 import android.app.DownloadManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Environment
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import androidx.core.content.FileProvider
@@ -36,6 +42,7 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -77,6 +84,10 @@ class SoftwareUpdateManager private constructor(context: Context) {
     private val mutableState = MutableStateFlow(
         SoftwareUpdateState(currentVersionCode = installedVersionCode()),
     )
+    private val connectivityManager =
+        appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    private val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+    private val updateCheckInProgress = AtomicBoolean(false)
 
     val state: StateFlow<SoftwareUpdateState> = mutableState.asStateFlow()
 
@@ -94,13 +105,25 @@ class SoftwareUpdateManager private constructor(context: Context) {
                     downloadComplete = true,
                 )
             }
+            startAutomaticUpdateChecks()
+            registerNetworkCallback()
         }
     }
 
     fun checkForUpdates(): Job = scope.launch {
+        if (!hasInternetConnection()) {
+            mutableState.value = mutableState.value.copy(
+                isChecking = false,
+                message = appContext.getString(com.android.launcher3.R.string.software_update_check_failed),
+            )
+            return@launch
+        }
+        if (!updateCheckInProgress.compareAndSet(false, true)) return@launch
         mutableState.value = mutableState.value.copy(isChecking = true, message = null)
         try {
             val update = fetchUpdate()
+            preferences.edit().putLong(KEY_LAST_UPDATE_CHECK, System.currentTimeMillis()).apply()
+            scheduleNextCheck()
             if (update.versionCode <= installedVersionCode()) {
                 deleteCachedUpdate()
             }
@@ -119,7 +142,61 @@ class SoftwareUpdateManager private constructor(context: Context) {
                 isChecking = false,
                 message = exception.message ?: appContext.getString(com.android.launcher3.R.string.software_update_check_failed),
             )
+        } finally {
+            updateCheckInProgress.set(false)
         }
+    }
+
+    fun checkForUpdatesIfDue(): Job = scope.launch {
+        val lastCheck = preferences.getLong(KEY_LAST_UPDATE_CHECK, 0L)
+        val elapsed = System.currentTimeMillis() - lastCheck
+        if (lastCheck == 0L || elapsed >= AUTOMATIC_CHECK_INTERVAL_MS) {
+            checkForUpdates().join()
+        }
+    }
+
+    private fun startAutomaticUpdateChecks() {
+        val lastCheck = preferences.getLong(KEY_LAST_UPDATE_CHECK, 0L)
+        val elapsed = if (lastCheck == 0L) {
+            AUTOMATIC_CHECK_INTERVAL_MS
+        } else {
+            (System.currentTimeMillis() - lastCheck)
+                .coerceIn(0L, AUTOMATIC_CHECK_INTERVAL_MS)
+        }
+        if (elapsed >= AUTOMATIC_CHECK_INTERVAL_MS) {
+            checkForUpdatesIfDue()
+        }
+        scheduleNextCheck()
+    }
+
+    fun runScheduledCheck(): Job = scope.launch {
+        if (hasInternetConnection()) {
+            checkForUpdatesIfDue().join()
+        }
+        scheduleNextCheck()
+    }
+
+    fun scheduleNextCheck() {
+        val lastCheck = preferences.getLong(KEY_LAST_UPDATE_CHECK, 0L)
+        val remaining = if (lastCheck == 0L) {
+            AUTOMATIC_RETRY_INTERVAL_MS
+        } else {
+            (AUTOMATIC_CHECK_INTERVAL_MS - (System.currentTimeMillis() - lastCheck))
+                .coerceIn(AUTOMATIC_RETRY_INTERVAL_MS, AUTOMATIC_CHECK_INTERVAL_MS)
+        }
+        val intent = PendingIntent.getBroadcast(
+            appContext,
+            UPDATE_CHECK_REQUEST_CODE,
+            Intent(appContext, UpdateCheckReceiver::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val trigger = SystemClock.elapsedRealtime() + remaining
+        alarmManager.setWindow(
+            AlarmManager.ELAPSED_REALTIME,
+            trigger,
+            AUTOMATIC_CHECK_WINDOW_MS,
+            intent,
+        )
     }
 
     fun downloadUpdate(): Job = scope.launch {
@@ -190,9 +267,8 @@ class SoftwareUpdateManager private constructor(context: Context) {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
-    fun unknownSourcesSettingsIntent(): Intent =
-        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${appContext.packageName}"))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    fun unknownSourcesSettingsIntent(): Intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${appContext.packageName}"))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     private suspend fun monitorDownload(downloadId: Long) {
         while (true) {
@@ -288,6 +364,25 @@ class SoftwareUpdateManager private constructor(context: Context) {
 
     private fun installedVersionCode(): Long = BuildConfig.VERSION_CODE.toLong()
 
+    private fun hasInternetConnection(): Boolean {
+        val network = connectivityManager.activeNetwork ?: return false
+        val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+
+    private fun registerNetworkCallback() {
+        connectivityManager.registerDefaultNetworkCallback(
+            object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    if (hasInternetConnection()) {
+                        checkForUpdatesIfDue()
+                    }
+                }
+            },
+        )
+    }
+
     private fun cleanupInstalledUpdate() {
         val downloadedVersionCode = preferences.getLong(KEY_DOWNLOAD_VERSION_CODE, INVALID_VERSION_CODE)
         if (downloadedVersionCode <= installedVersionCode()) {
@@ -341,11 +436,16 @@ class SoftwareUpdateManager private constructor(context: Context) {
         private const val PREFERENCES_NAME = "software_update"
         private const val KEY_DOWNLOAD_ID = "download_id"
         private const val KEY_DOWNLOAD_VERSION_CODE = "download_version_code"
+        private const val KEY_LAST_UPDATE_CHECK = "last_update_check"
         private const val APK_FILE_NAME = "shashwat-launcher-update.apk"
         private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
         private const val INVALID_DOWNLOAD_ID = -1L
         private const val INVALID_VERSION_CODE = -1L
         private const val NETWORK_TIMEOUT_MS = 5_000
+        private const val AUTOMATIC_CHECK_INTERVAL_MS = 48L * 60L * 60L * 1_000L
+        private const val AUTOMATIC_RETRY_INTERVAL_MS = 4L * 60L * 60L * 1_000L
+        private const val AUTOMATIC_CHECK_WINDOW_MS = 60L * 60L * 1_000L
+        private const val UPDATE_CHECK_REQUEST_CODE = 7181
         private const val MAX_VERSION_JSON_BYTES = 128 * 1024
         private const val MAX_VERSION_NAME_LENGTH = 100
         private const val MAX_CHANGELOG_LENGTH = 8_000
