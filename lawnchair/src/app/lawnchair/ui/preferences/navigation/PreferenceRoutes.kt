@@ -213,6 +213,11 @@ data object AboutLicenses : PreferenceRoute, PreferenceDeepLink {
     override val deepLink = "$URI/about-licenses"
 }
 
+@Serializable
+data object BugReport : PreferenceRoute, PreferenceDeepLink {
+    override val deepLink = "$URI/bug-report"
+}
+
 // Data/Action oriented routes (might be used across sections or are specific actions)
 // These are intentionally not prefixed as per your instruction,
 // as they might be used across different sections or are standalone actions.

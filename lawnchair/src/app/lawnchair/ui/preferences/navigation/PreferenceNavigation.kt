@@ -25,6 +25,7 @@ import app.lawnchair.preferences.BasePreferenceManager
 import app.lawnchair.preferences.preferenceManager
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.about.About
+import app.lawnchair.ui.preferences.about.BugReportScreen
 import app.lawnchair.ui.preferences.about.acknowledgements.Acknowledgements
 import app.lawnchair.ui.preferences.components.colorpreference.ColorPreferenceModelList
 import app.lawnchair.ui.preferences.components.colorpreference.ColorSelection
@@ -223,6 +224,9 @@ fun PreferenceNavigation(
         composable<AboutLicenses>(
             deepLinks = getDeepLink(AboutLicenses),
         ) { Acknowledgements() }
+        composable<BugReport>(
+            deepLinks = getDeepLink(BugReport),
+        ) { BugReportScreen() }
         composable<SoftwareUpdate>(
             deepLinks = getDeepLink(SoftwareUpdate),
         ) { SoftwareUpdatePreferences() }

@@ -63,6 +63,7 @@ import app.lawnchair.ui.preferences.components.layout.PreferenceGroupHeading
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroupItem
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayoutLazyColumn
 import app.lawnchair.ui.preferences.navigation.AboutLicenses
+import app.lawnchair.ui.preferences.navigation.BugReport
 import com.android.launcher3.BuildConfig
 import com.android.launcher3.R
 import java.io.IOException
@@ -190,8 +191,23 @@ fun About(
             Spacer(modifier = Modifier.requiredHeight(16.dp))
         }
         item {
+            PreferenceGroupHeading("Support")
+        }
+        item {
             PreferenceGroupItem(
                 cutTop = false,
+                cutBottom = true,
+            ) {
+                NavigationActionPreference(
+                    label = "Report a bug",
+                    subtitle = "Send detailed feedback to Shashwat Mishra",
+                    destination = BugReport,
+                )
+            }
+        }
+        item {
+            PreferenceGroupItem(
+                cutTop = true,
                 cutBottom = true,
             ) {
                 ClickablePreference(
