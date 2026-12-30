@@ -40,7 +40,6 @@ import androidx.annotation.NonNull;
 import com.android.launcher3.Flags;
 import com.android.launcher3.LauncherModel.ModelUpdateTask;
 import com.android.launcher3.LauncherSettings.Favorites;
-import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.config.FeatureFlags;
 import com.android.launcher3.icons.IconCache;
@@ -52,7 +51,6 @@ import com.android.launcher3.pm.PackageInstallInfo;
 import com.android.launcher3.pm.UserCache;
 import com.android.launcher3.shortcuts.ShortcutRequest;
 import com.android.launcher3.util.ApiWrapper;
-import com.android.launcher3.util.ApplicationInfoWrapper;
 import com.android.launcher3.util.FlagOp;
 import com.android.launcher3.util.IntSet;
 import com.android.launcher3.util.ItemInfoMatcher;
@@ -174,19 +172,6 @@ public class PackageUpdatedTask implements ModelUpdateTask {
                     }
                     if (packages[i].equals(pm.getThemedIconPackPackage().get())) {
                         pm.getThemedIconPackPackage().set("");
-                    }
-                    final boolean isThemedIconsAvailable = context.getPackageManager()
-                            .queryIntentActivityOptions(
-                                    new ComponentName(context.getApplicationInfo().packageName,
-                                            context.getApplicationInfo().className),
-                                    null,
-                                    new Intent(context.getResources().getString(R.string.icon_packs_intent_name)),
-                                    PackageManager.GET_RESOLVED_FILTER)
-                            .stream().map(it -> it.activityInfo.packageName)
-                            .noneMatch(it -> new ApplicationInfoWrapper(context, it, mUser)
-                                .isInstalled());
-                    if (isThemedIconsAvailable) {
-                        pm.getThemedIcons().set(false);
                     }
                 }
                 // Fall through

@@ -165,6 +165,13 @@ public class WidgetsTwoPaneSheet extends WidgetsFullSheet {
         mRightPane = mContent.findViewById(R.id.right_pane);
         mRightPaneScrollView = mContent.findViewById(R.id.right_pane_scroll_view);
         mRightPaneScrollView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        if (BlurTokens.isGlass(getContext(), GlassSurface.WIDGETS)) {
+            mRightPaneScrollView.setBackground(
+                    DrawableTokens.WidgetsRecommendationBackground.resolve(getContext()));
+            mRightPane.setBackground(null);
+            mWidgetRecommendationsContainer.setBackground(null);
+            mSearchScrollView.setBackground(null);
+        }
 
         mPrimaryWidgetListView = findViewById(R.id.primary_widgets_list_view);
         mPrimaryWidgetListView.setOutlineProvider(mViewOutlineProvider);
@@ -347,6 +354,9 @@ public class WidgetsTwoPaneSheet extends WidgetsFullSheet {
     private void setupSuggestedWidgets(LayoutInflater layoutInflater) {
         // Add suggested widgets.
         mSuggestedWidgetsContainer = mSearchScrollView.findViewById(R.id.suggestions_header);
+        if (BlurTokens.isGlass(getContext(), GlassSurface.WIDGETS)) {
+            mSuggestedWidgetsContainer.setBackground(null);
+        }
 
         // Inflate the suggestions header.
         mSuggestedWidgetsHeader = (WidgetsListHeader) layoutInflater.inflate(
