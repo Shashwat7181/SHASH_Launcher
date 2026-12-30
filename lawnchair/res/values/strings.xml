@@ -762,13 +762,11 @@
 
     <string name="auto_add_shortcuts_label">Add new apps to home screen</string>
 
-    <string name="minus_one_enable">Show ShashwatFeed</string>
-    <string name="minus_one_unavailable">ShashwatFeed is unavailable</string>
-    <string name="minus_one">ShashwatFeed</string>
-    <string name="feed_provider">ShashwatFeed provider</string>
-    <string name="quick_feed" translatable="false">ShashwatFeed</string>
-    <string name="shashwat_feed_toggle" translatable="false">Show ShashwatFeed</string>
-    <string name="shashwat_feed_unavailable" translatable="false">ShashwatFeed is unavailable</string>
+    <string name="minus_one_enable">Show feed</string>
+    <string name="minus_one_unavailable">No feed apps installed</string>
+    <string name="minus_one">Feed</string>
+    <string name="feed_provider">Feed provider</string>
+    <string name="quick_feed" translatable="false">Quick Feed</string>
 
     <string name="wallpaper_scrolling_label">Scroll wallpaper</string>
     <string name="wallpaper_depth_effect_label">Wallpaper depth effect</string>
