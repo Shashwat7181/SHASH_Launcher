@@ -19,6 +19,7 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -35,13 +36,33 @@ data class QuickFeedArticle(
     val link: String,
     val description: String,
     val date: String,
+    val category: String = "News",
+    val imageUrl: String = "",
+    val saved: Boolean = false,
 )
+
+data class QuickFeedSettings(
+    val themeMode: String = THEME_SYSTEM,
+    val visibleCards: Set<String> = DEFAULT_VISIBLE_CARDS,
+    val cardOrder: List<String> = DEFAULT_CARD_ORDER,
+) {
+    companion object {
+        const val THEME_SYSTEM = "system"
+        const val THEME_LIGHT = "light"
+        const val THEME_DARK = "dark"
+        const val THEME_AMOLED = "amoled"
+
+        val DEFAULT_VISIBLE_CARDS = setOf("date", "weather", "shortcuts", "pinned", "notes", "news")
+        val DEFAULT_CARD_ORDER = listOf("notes", "news")
+    }
+}
 
 data class QuickFeedSnapshot(
     val notes: String = "",
     val tasks: List<QuickFeedTask> = emptyList(),
     val feedUrls: List<String> = emptyList(),
     val articles: List<QuickFeedArticle> = emptyList(),
+    val settings: QuickFeedSettings = QuickFeedSettings(),
 )
 
 data class FeedRefreshResult(
@@ -60,11 +81,14 @@ class QuickFeedRepository(context: Context) {
     }
 
     suspend fun load(): QuickFeedSnapshot = withContext(Dispatchers.IO) {
+        val savedLinks = decodeStrings(preferences.getString(KEY_BOOKMARKS, null)).toSet()
         QuickFeedSnapshot(
             notes = preferences.getString(KEY_NOTES, "").orEmpty(),
             tasks = decodeTasks(preferences.getString(KEY_TASKS, null)),
             feedUrls = decodeStrings(preferences.getString(KEY_FEEDS, null)),
-            articles = decodeArticles(preferences.getString(KEY_ARTICLES, null)),
+            articles = decodeArticles(preferences.getString(KEY_ARTICLES, null))
+                .map { it.copy(saved = it.link in savedLinks) },
+            settings = decodeSettings(preferences.getString(KEY_SETTINGS, null)),
         )
     }
 
@@ -91,14 +115,35 @@ class QuickFeedRepository(context: Context) {
         preferences.edit().putString(KEY_FEEDS, json.toString()).apply()
     }
 
+    suspend fun saveSettings(settings: QuickFeedSettings) = withContext(Dispatchers.IO) {
+        val visibleCards = JSONArray()
+        settings.visibleCards.forEach(visibleCards::put)
+        val cardOrder = JSONArray()
+        settings.cardOrder.forEach(cardOrder::put)
+        val value = JSONObject()
+            .put("themeMode", settings.themeMode)
+            .put("visibleCards", visibleCards)
+            .put("cardOrder", cardOrder)
+        preferences.edit().putString(KEY_SETTINGS, value.toString()).apply()
+    }
+
+    fun saveBookmarks(links: Set<String>) {
+        val json = JSONArray()
+        links.forEach(json::put)
+        preferences.edit().putString(KEY_BOOKMARKS, json.toString()).apply()
+    }
+
     suspend fun refreshArticles(): FeedRefreshResult = withContext(Dispatchers.IO) {
         val urls = decodeStrings(preferences.getString(KEY_FEEDS, null))
+        val savedLinks = decodeStrings(preferences.getString(KEY_BOOKMARKS, null)).toSet()
         val cached = decodeArticles(preferences.getString(KEY_ARTICLES, null))
+            .map { it.copy(saved = it.link in savedLinks) }
         if (urls.isEmpty()) return@withContext FeedRefreshResult(cached)
 
         val loaded = mutableListOf<QuickFeedArticle>()
         val errors = mutableListOf<String>()
-        urls.take(MAX_FEEDS).forEach { feedUrl ->
+        for (feedUrl in urls.take(MAX_FEEDS)) {
+            coroutineContext.ensureActive()
             try {
                 loaded += fetchFeed(feedUrl)
             } catch (exception: CancellationException) {
@@ -109,7 +154,10 @@ class QuickFeedRepository(context: Context) {
         }
 
         if (loaded.isNotEmpty()) {
-            val articles = loaded.distinctBy { it.link }.take(MAX_ARTICLES)
+            val articles = loaded
+                .distinctBy { it.link }
+                .take(MAX_ARTICLES)
+                .map { it.copy(saved = it.link in savedLinks) }
             preferences.edit().putString(KEY_ARTICLES, encodeArticles(articles)).apply()
             FeedRefreshResult(articles, errors.takeIf { it.isNotEmpty() }?.joinToString("\n"))
         } else {
@@ -153,21 +201,33 @@ class QuickFeedRepository(context: Context) {
         var link = ""
         var description = ""
         var date = ""
+        var category = ""
+        var imageUrl = ""
         var currentTag = ""
 
         while (event != XmlPullParser.END_DOCUMENT && articles.size < MAX_ARTICLES) {
             when (event) {
                 XmlPullParser.START_TAG -> {
-                    currentTag = parser.name.lowercase()
+                    currentTag = parser.name.substringAfter(':').lowercase()
                     if (currentTag == "item" || currentTag == "entry") {
                         insideEntry = true
                         title = ""
                         link = ""
                         description = ""
                         date = ""
+                        category = ""
+                        imageUrl = ""
                     } else if (insideEntry && currentTag == "link") {
                         link = parser.getAttributeValue(null, "href").orEmpty()
                             .ifBlank { parser.getAttributeValue(null, "url").orEmpty() }
+                    } else if (
+                        insideEntry &&
+                        (currentTag == "thumbnail" || currentTag == "content" || currentTag == "enclosure")
+                    ) {
+                        imageUrl = parser.getAttributeValue(null, "url").orEmpty()
+                            .ifBlank { imageUrl }
+                    } else if (insideEntry && currentTag == "category") {
+                        category = parser.getAttributeValue(null, "term").orEmpty()
                     }
                 }
 
@@ -178,6 +238,7 @@ class QuickFeedRepository(context: Context) {
                         "link" -> if (link.isBlank()) link = text
                         "description", "summary", "content", "encoded" -> description = text
                         "pubdate", "published", "updated", "date" -> date = text
+                        "category" -> category = text
                     }
                 }
 
@@ -185,7 +246,14 @@ class QuickFeedRepository(context: Context) {
                     val tag = parser.name.lowercase()
                     if (insideEntry && (tag == "item" || tag == "entry")) {
                         if (title.isNotBlank() && link.startsWith("http")) {
-                            articles += QuickFeedArticle(title, link, description, date)
+                            articles += QuickFeedArticle(
+                                title = title,
+                                link = link,
+                                description = description,
+                                date = date,
+                                category = classifyCategory(category, title, description),
+                                imageUrl = imageUrl,
+                            )
                         }
                         insideEntry = false
                     }
@@ -221,7 +289,34 @@ class QuickFeedRepository(context: Context) {
             link = item.optString("link"),
             description = item.optString("description"),
             date = item.optString("date"),
+            category = item.optString("category", "News"),
+            imageUrl = item.optString("imageUrl"),
+            saved = item.optBoolean("saved"),
         )
+    }
+
+    private fun decodeSettings(value: String?): QuickFeedSettings {
+        if (value.isNullOrBlank()) return QuickFeedSettings()
+        return try {
+            val json = JSONObject(value)
+            val savedVisibleCards = json.optJSONArray("visibleCards")?.toString()
+            val visibleCards = savedVisibleCards
+                ?.let { decodeStrings(it).filter { cardId -> cardId in VALID_CARD_IDS }.toSet() }
+                ?: QuickFeedSettings.DEFAULT_VISIBLE_CARDS
+            val cardOrder = decodeStrings(json.optJSONArray("cardOrder")?.toString())
+                .filter { it in QuickFeedSettings.DEFAULT_CARD_ORDER }
+                .distinct()
+            val themeMode = json.optString("themeMode", QuickFeedSettings.THEME_SYSTEM)
+                .takeIf { it in VALID_THEME_MODES }
+                ?: QuickFeedSettings.THEME_SYSTEM
+            QuickFeedSettings(
+                themeMode = themeMode,
+                visibleCards = visibleCards,
+                cardOrder = (cardOrder + QuickFeedSettings.DEFAULT_CARD_ORDER).distinct(),
+            )
+        } catch (_: Exception) {
+            QuickFeedSettings()
+        }
     }
 
     private fun <T> decodeArray(value: String?, decode: (JSONObject) -> T): List<T> {
@@ -245,10 +340,30 @@ class QuickFeedRepository(context: Context) {
                     .put("title", article.title)
                     .put("link", article.link)
                     .put("description", article.description)
-                    .put("date", article.date),
+                    .put("date", article.date)
+                    .put("category", article.category)
+                    .put("imageUrl", article.imageUrl)
+                    .put("saved", article.saved),
             )
         }
         return json.toString()
+    }
+
+    private fun classifyCategory(category: String, title: String, description: String): String {
+        val text = "$category $title $description".lowercase()
+        val technologyTerms = listOf(
+            "tech",
+            "technology",
+            "software",
+            "artificial intelligence",
+            " ai ",
+            "android",
+            "iphone",
+            "gadget",
+            "cybersecurity",
+            "programming",
+        )
+        return if (technologyTerms.any(text::contains)) "Tech" else "News"
     }
 
     private companion object {
@@ -257,8 +372,17 @@ class QuickFeedRepository(context: Context) {
         const val KEY_TASKS = "tasks"
         const val KEY_FEEDS = "feed_urls"
         const val KEY_ARTICLES = "articles"
+        const val KEY_BOOKMARKS = "bookmarks"
+        const val KEY_SETTINGS = "settings"
         const val CONNECTION_TIMEOUT_MS = 8_000
         const val MAX_FEEDS = 8
         const val MAX_ARTICLES = 24
+        val VALID_CARD_IDS = QuickFeedSettings.DEFAULT_VISIBLE_CARDS
+        val VALID_THEME_MODES = setOf(
+            QuickFeedSettings.THEME_SYSTEM,
+            QuickFeedSettings.THEME_LIGHT,
+            QuickFeedSettings.THEME_DARK,
+            QuickFeedSettings.THEME_AMOLED,
+        )
     }
 }
