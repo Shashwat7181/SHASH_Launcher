@@ -401,7 +401,7 @@ class PreferenceManager2 @Inject constructor(
 
     val silkySpringPhysics = preference(
         key = booleanPreferencesKey(name = "silky_spring_physics"),
-        defaultValue = true,
+        defaultValue = false,
     )
 
     val wallpaperDim = preference(
