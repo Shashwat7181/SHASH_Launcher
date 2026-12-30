@@ -152,6 +152,58 @@ fun SoftwareUpdatePreferences(
             }
         }
 
+        if (state.releases.isNotEmpty()) {
+            PreferenceGroup(heading = stringResource(R.string.software_update_version_history)) {
+                state.releases.forEach { release ->
+                    val badges = buildList {
+                        if (release.isLatest) add("Latest")
+                        if (release.channel == "stable") add("Stable")
+                        if (release.channel == "beta") add("Beta")
+                        if (release.channel == "alpha") add("Alpha")
+                        if (release.channel == "nightly") add("Nightly")
+                        if (release.versionCode == state.currentVersionCode) add("Installed")
+                    }.joinToString("  •  ")
+                    val actionLabel = when {
+                        release.versionCode == state.currentVersionCode ->
+                            stringResource(R.string.software_update_installed)
+                        release.versionCode < state.currentVersionCode ->
+                            stringResource(R.string.software_update_downgrade)
+                        else -> stringResource(R.string.software_update_download)
+                    }
+                    if (release.versionCode == state.currentVersionCode) {
+                        PreferenceTemplate(
+                            title = { Text(release.versionName) },
+                            description = { Text("$badges • Build ${release.versionCode}") },
+                        )
+                    } else if (state.downloadComplete &&
+                        state.downloadedVersionCode == release.versionCode
+                    ) {
+                        ClickablePreference(
+                            label = stringResource(R.string.software_update_install),
+                            subtitle = "$badges • Build ${release.versionCode}",
+                            onClick = {
+                                if (!context.packageManager.canRequestPackageInstalls()) {
+                                    context.startActivity(manager.unknownSourcesSettingsIntent())
+                                } else {
+                                    try {
+                                        context.startActivity(manager.installDownloadedUpdate())
+                                    } catch (exception: Exception) {
+                                        Log.e(TAG, "Could not open the package installer", exception)
+                                    }
+                                }
+                            },
+                        )
+                    } else {
+                        ClickablePreference(
+                            label = actionLabel,
+                            subtitle = "$badges • Build ${release.versionCode}",
+                            onClick = { manager.downloadUpdate(release) },
+                        )
+                    }
+                }
+            }
+        }
+
         PreferenceGroup {
             ClickablePreference(
                 label = stringResource(R.string.software_update_website),

@@ -52,6 +52,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import org.json.JSONArray
 import org.json.JSONObject
 
 data class LauncherUpdate(
@@ -59,15 +60,19 @@ data class LauncherUpdate(
     val versionName: String,
     val changelog: String,
     val apkUrl: String,
+    val channel: String = "stable",
+    val isLatest: Boolean = false,
 )
 
 data class SoftwareUpdateState(
     val currentVersionCode: Long = 0L,
     val update: LauncherUpdate? = null,
+    val releases: List<LauncherUpdate> = emptyList(),
     val isChecking: Boolean = false,
     val isDownloading: Boolean = false,
     val downloadProgress: Int? = null,
     val downloadComplete: Boolean = false,
+    val downloadedVersionCode: Long? = null,
     val message: String? = null,
 )
 
@@ -98,11 +103,12 @@ class SoftwareUpdateManager private constructor(context: Context) {
             if (savedId != INVALID_DOWNLOAD_ID) {
                 monitorDownload(savedId)
             } else if (apkFile.isFile &&
-                preferences.getLong(KEY_DOWNLOAD_VERSION_CODE, INVALID_VERSION_CODE) > installedVersionCode()
+                preferences.getLong(KEY_DOWNLOAD_VERSION_CODE, INVALID_VERSION_CODE) != installedVersionCode()
             ) {
                 mutableState.value = mutableState.value.copy(
                     downloadProgress = 100,
                     downloadComplete = true,
+                    downloadedVersionCode = preferences.getLong(KEY_DOWNLOAD_VERSION_CODE, INVALID_VERSION_CODE),
                 )
             }
             startAutomaticUpdateChecks()
@@ -121,7 +127,9 @@ class SoftwareUpdateManager private constructor(context: Context) {
         if (!updateCheckInProgress.compareAndSet(false, true)) return@launch
         mutableState.value = mutableState.value.copy(isChecking = true, message = null)
         try {
-            val update = fetchUpdate()
+            val releases = fetchReleases()
+            val update = releases.firstOrNull()
+                ?: throw IOException("No published launcher releases were found")
             preferences.edit().putLong(KEY_LAST_UPDATE_CHECK, System.currentTimeMillis()).apply()
             scheduleNextCheck()
             if (update.versionCode <= installedVersionCode()) {
@@ -130,6 +138,7 @@ class SoftwareUpdateManager private constructor(context: Context) {
             mutableState.value = mutableState.value.copy(
                 currentVersionCode = installedVersionCode(),
                 update = update,
+                releases = releases,
                 isChecking = false,
                 message = if (update.versionCode > installedVersionCode()) {
                     null
@@ -199,22 +208,15 @@ class SoftwareUpdateManager private constructor(context: Context) {
         )
     }
 
-    fun downloadUpdate(): Job = scope.launch {
-        val update = mutableState.value.update
-        if (update == null) {
+    fun downloadUpdate(update: LauncherUpdate? = mutableState.value.update): Job = scope.launch {
+        val selectedUpdate = update
+        if (selectedUpdate == null) {
             mutableState.value = mutableState.value.copy(
                 message = appContext.getString(com.android.launcher3.R.string.software_update_no_update),
             )
             return@launch
         }
-        if (update.versionCode <= installedVersionCode()) {
-            deleteCachedUpdate()
-            mutableState.value = mutableState.value.copy(
-                message = appContext.getString(com.android.launcher3.R.string.software_update_no_update),
-            )
-            return@launch
-        }
-        if (!isAllowedDownloadUrl(update.apkUrl)) {
+        if (!isAllowedDownloadUrl(selectedUpdate.apkUrl)) {
             mutableState.value = mutableState.value.copy(
                 message = appContext.getString(com.android.launcher3.R.string.software_update_invalid_download),
             )
@@ -225,9 +227,9 @@ class SoftwareUpdateManager private constructor(context: Context) {
                 throw IOException("Could not remove the previous update APK")
             }
             preferences.edit().remove(KEY_DOWNLOAD_VERSION_CODE).apply()
-            val request = DownloadManager.Request(Uri.parse(update.apkUrl))
+            val request = DownloadManager.Request(Uri.parse(selectedUpdate.apkUrl))
                 .setTitle(appContext.getString(com.android.launcher3.R.string.software_update_download_title))
-                .setDescription(update.versionName)
+                .setDescription(selectedUpdate.versionName)
                 .setMimeType(APK_MIME_TYPE)
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setAllowedOverMetered(true)
@@ -236,12 +238,13 @@ class SoftwareUpdateManager private constructor(context: Context) {
             val downloadId = downloadManager.enqueue(request)
             preferences.edit()
                 .putLong(KEY_DOWNLOAD_ID, downloadId)
-                .putLong(KEY_DOWNLOAD_VERSION_CODE, update.versionCode)
+                .putLong(KEY_DOWNLOAD_VERSION_CODE, selectedUpdate.versionCode)
                 .apply()
             mutableState.value = mutableState.value.copy(
                 isDownloading = true,
                 downloadProgress = 0,
                 downloadComplete = false,
+                downloadedVersionCode = selectedUpdate.versionCode,
                 message = null,
             )
             monitorDownload(downloadId)
@@ -300,6 +303,11 @@ class SoftwareUpdateManager private constructor(context: Context) {
                         isDownloading = false,
                         downloadProgress = 100,
                         downloadComplete = apkFile.isFile,
+                        downloadedVersionCode = if (apkFile.isFile) {
+                            preferences.getLong(KEY_DOWNLOAD_VERSION_CODE, INVALID_VERSION_CODE)
+                        } else {
+                            null
+                        },
                         message = if (apkFile.isFile) null else appContext.getString(com.android.launcher3.R.string.software_update_download_failed),
                     )
                     return
@@ -318,8 +326,8 @@ class SoftwareUpdateManager private constructor(context: Context) {
         }
     }
 
-    private fun fetchUpdate(): LauncherUpdate {
-        val connection = URL("$GITHUB_RELEASE_URL?t=${System.currentTimeMillis()}")
+    private fun fetchReleases(): List<LauncherUpdate> {
+        val connection = URL("$GITHUB_RELEASES_URL?per_page=100&t=${System.currentTimeMillis()}")
             .openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = NETWORK_TIMEOUT_MS
@@ -333,30 +341,49 @@ class SoftwareUpdateManager private constructor(context: Context) {
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
                 throw IOException("Update check returned HTTP ${connection.responseCode}")
             }
-            val release = JSONObject(connection.inputStream.use { readLimited(it, MAX_VERSION_JSON_BYTES) })
-            val body = release.optString("body")
-            val versionCode = RELEASE_VERSION_CODE.find(body)?.groupValues?.get(1)?.toLongOrNull()
-                ?: throw IOException("Latest GitHub release has no valid versionCode")
-            if (versionCode < 1L) throw IOException("Latest GitHub release has an invalid versionCode")
-            val apkAsset = release.optJSONArray("assets")
-                ?.let { assets ->
-                    (0 until assets.length())
+            val releasesJson = JSONArray(connection.inputStream.use { readLimited(it, MAX_VERSION_JSON_BYTES) })
+
+            val parsed = mutableListOf<LauncherUpdate>()
+            for (index in 0 until releasesJson.length()) {
+                val release = releasesJson.optJSONObject(index) ?: continue
+                if (release.optBoolean("draft")) continue
+
+                val body = release.optString("body")
+                val versionCode = RELEASE_VERSION_CODE.find(body)?.groupValues?.get(1)?.toLongOrNull()
+                    ?: continue
+                if (versionCode < 1L) continue
+
+                val assets = release.optJSONArray("assets") ?: continue
+                val apkAsset = (0 until assets.length())
+                    .map { assets.getJSONObject(it) }
+                    .firstOrNull { it.optString("name") == APK_ASSET_NAME }
+                    ?: (0 until assets.length())
                         .map { assets.getJSONObject(it) }
-                        .singleOrNull { it.optString("name") == APK_ASSET_NAME }
-                }
-                ?: throw IOException("Latest GitHub release has no launcher APK asset")
-            val apkUrl = apkAsset.optString("browser_download_url").trim()
-            if (!isAllowedDownloadUrl(apkUrl)) {
-                throw IOException("Latest GitHub release has an invalid APK download URL")
+                        .filter { it.optString("name").endsWith(".apk", ignoreCase = true) }
+                        .singleOrNull()
+                val apkUrl = apkAsset?.optString("browser_download_url")?.trim().orEmpty()
+                if (!isAllowedDownloadUrl(apkUrl)) continue
+
+                parsed += LauncherUpdate(
+                    versionCode = versionCode,
+                    versionName = RELEASE_VERSION_NAME.find(body)?.groupValues?.get(1)
+                        ?.take(MAX_VERSION_NAME_LENGTH)
+                        ?: release.optString("tag_name", versionCode.toString()).take(MAX_VERSION_NAME_LENGTH),
+                    changelog = body.replace(RELEASE_METADATA_LINES, "").trim().take(MAX_CHANGELOG_LENGTH),
+                    apkUrl = apkUrl,
+                    channel = RELEASE_CHANNEL.find(body)?.groupValues?.get(1)?.lowercase()
+                        ?: if (release.optBoolean("prerelease")) "beta" else "stable",
+                    isLatest = false,
+                )
             }
-            return LauncherUpdate(
-                versionCode = versionCode,
-                versionName = RELEASE_VERSION_NAME.find(body)?.groupValues?.get(1)
-                    ?.take(MAX_VERSION_NAME_LENGTH)
-                    ?: release.optString("tag_name", versionCode.toString()).take(MAX_VERSION_NAME_LENGTH),
-                changelog = body.replace(RELEASE_METADATA_LINES, "").trim().take(MAX_CHANGELOG_LENGTH),
-                apkUrl = apkUrl,
-            )
+            if (parsed.isEmpty()) throw IOException("No published launcher APK releases were found")
+
+            val highestCode = parsed.maxOf { it.versionCode }
+            return parsed
+                .sortedWith(compareByDescending<LauncherUpdate> { it.versionCode }.thenByDescending { it.isLatest })
+                .map { release ->
+                    release.copy(isLatest = release.versionCode == highestCode)
+                }
         } finally {
             connection.disconnect()
         }
@@ -385,7 +412,7 @@ class SoftwareUpdateManager private constructor(context: Context) {
 
     private fun cleanupInstalledUpdate() {
         val downloadedVersionCode = preferences.getLong(KEY_DOWNLOAD_VERSION_CODE, INVALID_VERSION_CODE)
-        if (downloadedVersionCode <= installedVersionCode()) {
+        if (downloadedVersionCode == installedVersionCode()) {
             deleteCachedUpdate()
         }
     }
@@ -405,6 +432,7 @@ class SoftwareUpdateManager private constructor(context: Context) {
             isDownloading = false,
             downloadProgress = null,
             downloadComplete = false,
+            downloadedVersionCode = null,
         )
     }
 
@@ -427,11 +455,12 @@ class SoftwareUpdateManager private constructor(context: Context) {
 
     companion object {
         private const val TAG = "SoftwareUpdateManager"
-        private const val GITHUB_RELEASE_URL =
-            "https://api.github.com/repos/Shashwat7181/SHASH_Launcher/releases/latest"
+        private const val GITHUB_RELEASES_URL =
+            "https://api.github.com/repos/Shashwat7181/SHASH_Launcher/releases"
         private const val APK_ASSET_NAME = "ShashwatLauncher.1.0.play.release.apk"
         private val RELEASE_VERSION_CODE = Regex("""(?im)^Version code:\s*(\d+)\s*$""")
         private val RELEASE_VERSION_NAME = Regex("""(?im)^Version name:\s*(.+?)\s*$""")
+        private val RELEASE_CHANNEL = Regex("""(?im)^Channel:\s*(stable|beta|alpha|nightly)\s*$""")
         private val RELEASE_METADATA_LINES = Regex("""(?im)^Version (?:code|name):.*(?:\r?\n)?""")
         private const val PREFERENCES_NAME = "software_update"
         private const val KEY_DOWNLOAD_ID = "download_id"

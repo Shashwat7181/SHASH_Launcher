@@ -145,6 +145,7 @@ jobs:
           {
             printf 'Version code: %s\n' "$VERSION_CODE"
             printf 'Version name: 1.0\n\n'
+            printf 'Channel: stable\n\n'
             cat GITHUB_CHANGELOG.md
           } > "$RUNNER_TEMP/release-notes.md"
 

@@ -566,8 +566,8 @@
 
     <!-- Smartspacer strings -->
     <string name="maximum_number_of_targets">Maximum number of targets</string>
-    <string name="open_smartspacer_settings">Open Shashwat At a Glance settings</string>
-    <string name="smartspacer_settings">Shashwat At a Glance settings</string>
+    <string name="open_smartspacer_settings">Open Smartspacer settings</string>
+    <string name="smartspacer_settings">Smartspacer settings</string>
 
     <!-- Setup settings -->
     <string name="smartspace_requires_setup">Tap to set up</string>
@@ -575,14 +575,14 @@
 
     <!-- Toggle button for enabling Smartspace -->
     <string name="smartspace_widget_toggle_label">Show on home screen</string>
-    <string name="smartspace_widget_toggle_description">Shashwat At a Glance can be added to the home screen with the built-in Shashwat Launcher widget</string>
+    <string name="smartspace_widget_toggle_description">At a Glance can be added to the home screen with the Shashwat Launcher widget</string>
 
     <!-- List of available providers -->
     <string name="smartspace_mode_label">At a Glance provider</string>
-    <string name="smartspace_mode_lawnchair" translatable="false">Shashwat At a Glance</string>
+    <string name="smartspace_mode_lawnchair" translatable="false">Shashwat Launcher</string>
     <string name="smartspace_mode_google">Google</string>
     <string name="smartspace_mode_google_search">Google Search</string>
-    <string name="smartspace_mode_smartspacer" translatable="false">Shashwat At a Glance</string>
+    <string name="smartspace_mode_smartspacer" translatable="false">Smartspacer</string>
 
     <!-- Miscellaneous Smartspace strings -->
     <string name="smartspace_media_info_separator">" — "</string>
@@ -1173,6 +1173,8 @@
     <string name="custom_wallpaper_use_image">Use wallpaper</string>
     <string name="custom_wallpaper_reset">Reset</string>
     <string name="custom_wallpaper_zoom">Zoom</string>
+    <string name="custom_wallpaper_reset">Reset</string>
+    <string name="custom_wallpaper_zoom">Zoom</string>
     <string name="custom_wallpaper_load_error">Could not load this image. Choose a different one.</string>
     <string name="custom_wallpaper_permission_error">Could not keep access to the selected image. Please choose it again.</string>
     <string name="custom_wallpaper_reset_error">Could not release access to the saved image.</string>
@@ -1195,6 +1197,9 @@
     <string name="software_update_progress">%1$d%% downloaded</string>
     <string name="software_update_changelog">What\'s new</string>
     <string name="software_update_website">Visit website</string>
+    <string name="software_update_version_history">Version history &amp; downgrade</string>
+    <string name="software_update_downgrade">Downgrade to this build</string>
+    <string name="software_update_installed">Already installed</string>
     <string name="admin_control_sync">Admin Control &amp; Sync</string>
     <string name="admin_sync_now">Sync Now</string>
     <string name="admin_syncing">Syncing admin configuration…</string>

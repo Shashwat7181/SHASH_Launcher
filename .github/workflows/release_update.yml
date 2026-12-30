@@ -15,6 +15,16 @@ on:
         description: Prerelease
         type: boolean
         required: true
+      channel:
+        description: Release channel
+        type: choice
+        required: true
+        default: beta
+        options:
+          - stable
+          - beta
+          - alpha
+          - nightly
       releaseName:
         description: Release name
         type: string
@@ -75,13 +85,25 @@ jobs:
         with:
           name: Release APK
           path: artifacts/release-apk
+      - name: Prepare release notes
+        shell: bash
+        env:
+          CHANNEL: ${{ github.event.inputs.channel }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          {
+            printf 'Version code: %s\n' "$VERSION_CODE"
+            printf 'Version name: 1.0\n'
+            printf 'Channel: %s\n\n' "$CHANNEL"
+            cat GITHUB_CHANGELOG.md
+          } > "$RUNNER_TEMP/release-notes.md"
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.event.inputs.tagName }}
           prerelease: ${{ github.event.inputs.prerelease }}
           draft: true
-          body_path: ${{ github.workspace }}/GITHUB_CHANGELOG.md
+          body_path: ${{ runner.temp }}/release-notes.md
           files: artifacts/release-apk/${{ github.event.inputs.artifactName }}
           name: ${{ github.event.inputs.releaseName }}
 
