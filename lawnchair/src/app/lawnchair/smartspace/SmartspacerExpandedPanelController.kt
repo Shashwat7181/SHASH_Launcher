@@ -119,10 +119,11 @@ private fun ExpandedSmartspacerScreen(onClose: () -> Unit) {
                             .fillMaxWidth()
                             .clickable(enabled = action.hasIntent) {
                                 runCatching {
-                                    action?.intent?.let {
-                                        context.startActivity(it)
-                                    } ?: action?.pendingIntent?.send()
-                                    ?: action?.onClick?.run()
+                                    when {
+                                        action?.intent != null -> context.startActivity(action.intent)
+                                        action?.pendingIntent != null -> action.pendingIntent.send()
+                                        action?.onClick != null -> action.onClick.run()
+                                    }
                                 }
                             }
                             .padding(18.dp),
