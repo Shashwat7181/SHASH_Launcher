@@ -44,6 +44,7 @@ import app.lawnchair.smartspace.model.LawnchairSmartspace
 import app.lawnchair.smartspace.model.SmartspaceCalendar
 import app.lawnchair.smartspace.model.SmartspaceMode
 import app.lawnchair.smartspace.model.SmartspaceTimeFormat
+import app.lawnchair.smartspace.model.Smartspacer
 import app.lawnchair.smartspace.provider.SmartspaceProvider
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.components.controls.ListPreference
@@ -68,6 +69,7 @@ fun SmartspacePreferences(
     val smartspaceModeAdapter = preferenceManager2.smartspaceMode.getAdapter()
     val selectedMode = smartspaceModeAdapter.state.value
     val modeIsLawnchair = selectedMode == LawnchairSmartspace
+    val modeUsesBuiltInProvider = modeIsLawnchair || selectedMode == Smartspacer
 
     PreferenceLayout(
         label = stringResource(id = R.string.smartspace_widget),
@@ -81,9 +83,9 @@ fun SmartspacePreferences(
             MainSwitchPreference(
                 adapter = smartspaceAdapter,
                 label = stringResource(R.string.smartspace_widget_toggle_label),
-                description = stringResource(id = R.string.smartspace_widget_toggle_description).takeIf { modeIsLawnchair },
+                description = stringResource(id = R.string.smartspace_widget_toggle_description).takeIf { modeUsesBuiltInProvider },
             ) {
-                if (modeIsLawnchair) {
+                if (modeUsesBuiltInProvider) {
                     SmartspacePreview()
                 }
                 PreferenceGroup {
@@ -98,6 +100,10 @@ fun SmartspacePreferences(
                 ) { targetState ->
                     when (targetState) {
                         LawnchairSmartspace -> {
+                            LawnchairSmartspaceSettings(smartspaceProvider)
+                        }
+
+                        Smartspacer -> {
                             LawnchairSmartspaceSettings(smartspaceProvider)
                         }
 

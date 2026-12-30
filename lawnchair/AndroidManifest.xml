@@ -29,7 +29,6 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="com.google.android.apps.nexuslauncher.permission.QSB" />
-    <uses-permission android:name="com.kieronquinn.app.smartspacer.permission.ACCESS_SMARTSPACER"/>
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
@@ -54,7 +53,7 @@
 
     <!--override minSdk declared in it-->
     <!-- blur-engine declares minSdk 29. The app guards every use behind isGlassBlurSupported. -->
-    <uses-sdk tools:overrideLibrary="com.kieronquinn.app.smartspacer.sdk,dev.blurengine.mrsluffy.view,dev.blurengine.mrsluffy.compose,dev.blurengine.mrsluffy.capture,dev.blurengine.mrsluffy.platform,dev.blurengine.mrsluffy.render" />
+    <uses-sdk tools:overrideLibrary="dev.blurengine.mrsluffy.view,dev.blurengine.mrsluffy.compose,dev.blurengine.mrsluffy.capture,dev.blurengine.mrsluffy.platform,dev.blurengine.mrsluffy.render" />
 
     <permission
         android:name="${packageName}.permission.READ_SETTINGS"
