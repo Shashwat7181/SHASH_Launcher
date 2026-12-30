@@ -19,6 +19,9 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -142,14 +145,23 @@ class QuickFeedRepository(context: Context) {
 
         val loaded = mutableListOf<QuickFeedArticle>()
         val errors = mutableListOf<String>()
-        for (feedUrl in urls.take(MAX_FEEDS)) {
-            coroutineContext.ensureActive()
-            try {
-                loaded += fetchFeed(feedUrl)
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (exception: Exception) {
-                errors += exception.message ?: "Unable to load $feedUrl"
+        coroutineScope {
+            urls.take(MAX_FEEDS).map { feedUrl ->
+                async(Dispatchers.IO) {
+                    coroutineContext.ensureActive()
+                    try {
+                        feedUrl to Result.success(fetchFeed(feedUrl))
+                    } catch (exception: CancellationException) {
+                        throw exception
+                    } catch (exception: Exception) {
+                        feedUrl to Result.failure(exception)
+                    }
+                }
+            }.awaitAll().forEach { (feedUrl, result) ->
+                result.fold(
+                    onSuccess = { loaded += it },
+                    onFailure = { errors += it.message ?: "Unable to load $feedUrl" },
+                )
             }
         }
 

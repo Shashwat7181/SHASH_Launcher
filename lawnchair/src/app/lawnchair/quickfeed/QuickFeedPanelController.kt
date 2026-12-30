@@ -22,6 +22,8 @@ import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -31,7 +33,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -64,6 +65,7 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
@@ -130,11 +132,9 @@ class QuickFeedPanelController(private val context: Context) {
             return
         }
         val view = panel ?: createPanel().also { panel = it }
-        view.post {
-            val width = view.width.toFloat()
-            view.translationX = if (rtl) width * (1f - normalized) else width * (normalized - 1f)
-            view.alpha = normalized
-        }
+        val width = view.width.toFloat().takeIf { it > 0f } ?: view.resources.displayMetrics.widthPixels.toFloat()
+        view.translationX = if (rtl) width * (1f - normalized) else width * (normalized - 1f)
+        view.alpha = normalized
     }
 
     fun close() {
@@ -242,7 +242,7 @@ private fun QuickFeedScreen() {
     val colorScheme = remember(settings.themeMode, systemDark, context) {
         createColorScheme(context, settings.themeMode, systemDark)
     }
-    val animatedBackground by androidx.compose.animation.animateColorAsState(
+    val animatedBackground by animateColorAsState(
         targetValue = colorScheme.background,
         animationSpec = tween(260),
         label = "feed-background",
@@ -287,7 +287,12 @@ private fun QuickFeedScreen() {
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 item(key = "header") {
-                    DashboardHeader(now = now, onCustomize = { showCustomize = true })
+                    DashboardHeader(
+                        now = now,
+                        refreshing = refreshing,
+                        onRefresh = ::refreshArticles,
+                        onCustomize = { showCustomize = true },
+                    )
                 }
                 item(key = "bento") {
                     BentoGrid(
@@ -388,24 +393,64 @@ private fun QuickFeedScreen() {
 }
 
 @Composable
-private fun DashboardHeader(now: Date, onCustomize: () -> Unit) {
+private fun DashboardHeader(
+    now: Date,
+    refreshing: Boolean,
+    onRefresh: () -> Unit,
+    onCustomize: () -> Unit,
+) {
     val hour = java.util.Calendar.getInstance().apply { time = now }.get(java.util.Calendar.HOUR_OF_DAY)
     val greeting = when (hour) {
         in 5..11 -> "Good morning"
         in 12..16 -> "Good afternoon"
         else -> "Good evening"
     }
-    Row(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
     ) {
-        Column {
-            Text("Shashwat Feed", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-            Text("$greeting, Shashwat", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        IconButton(onClick = onCustomize) {
-            Icon(Icons.Default.Tune, contentDescription = "Customize feed")
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 10.dp, top = 16.dp, bottom = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    "SHASHWAT / PERSONAL FEED",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "$greeting, Shashwat",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                Text(
+                    "A smarter start, curated by Shashwat Mishra",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f),
+                )
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                IconButton(onClick = onRefresh, enabled = !refreshing) {
+                    Icon(
+                        Icons.Default.Refresh,
+                        contentDescription = "Refresh feed",
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+                IconButton(onClick = onCustomize) {
+                    Icon(
+                        Icons.Default.Tune,
+                        contentDescription = "Customize feed",
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
         }
     }
 }
@@ -693,12 +738,17 @@ private fun ArticleSkeleton() {
 }
 
 @Composable
-private fun ArticleCard(article: QuickFeedArticle, onToggleBookmark: () -> Unit) {
+private fun ArticleCard(
+    article: QuickFeedArticle,
+    modifier: Modifier = Modifier,
+    onToggleBookmark: () -> Unit,
+) {
     val context = LocalContext.current
     Card(
+        modifier = modifier,
         shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Row(
             modifier = Modifier
@@ -713,7 +763,7 @@ private fun ArticleCard(article: QuickFeedArticle, onToggleBookmark: () -> Unit)
                     model = article.imageUrl,
                     contentDescription = article.title,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(82.dp).clip(RoundedCornerShape(18.dp)),
+                    modifier = Modifier.size(88.dp).clip(RoundedCornerShape(18.dp)),
                 )
             } else {
                 Box(
@@ -727,6 +777,12 @@ private fun ArticleCard(article: QuickFeedArticle, onToggleBookmark: () -> Unit)
                 }
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    article.category.uppercase(Locale.getDefault()),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold,
+                )
                 Text(
                     article.title,
                     style = MaterialTheme.typography.titleMedium,
