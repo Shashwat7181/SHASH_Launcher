@@ -87,14 +87,20 @@ class CustomHomeWallpaperActivity : ComponentActivity() {
             setBackgroundColor(android.graphics.Color.BLACK)
             contentDescription = getString(R.string.custom_home_wallpaper)
         }
-        root.addView(cropView, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT,
-        ))
-        root.addView(CropGridView(this), FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT,
-        ))
+        root.addView(
+            cropView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        root.addView(
+            CropGridView(this),
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+            ),
+        )
 
         val toolbar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -109,19 +115,25 @@ class CustomHomeWallpaperActivity : ComponentActivity() {
             setOnClickListener { finish() }
         }
         toolbar.addView(cancelButton, LinearLayout.LayoutParams(dp(44), dp(44)))
-        toolbar.addView(TextView(this).apply {
-            text = getString(R.string.custom_home_wallpaper)
-            setTextColor(android.graphics.Color.WHITE)
-            textSize = 18f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            gravity = Gravity.CENTER
-        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        toolbar.addView(
+            TextView(this).apply {
+                text = getString(R.string.custom_home_wallpaper)
+                setTextColor(android.graphics.Color.WHITE)
+                textSize = 18f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                gravity = Gravity.CENTER
+            },
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+        )
         toolbar.addView(View(this), LinearLayout.LayoutParams(dp(44), dp(44)))
-        root.addView(toolbar, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            dp(60),
-            Gravity.TOP,
-        ).apply { topMargin = dp(8) })
+        root.addView(
+            toolbar,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                dp(60),
+                Gravity.TOP,
+            ).apply { topMargin = dp(8) },
+        )
 
         val controls = CardView(this).apply {
             radius = dp(28).toFloat()
@@ -132,26 +144,32 @@ class CustomHomeWallpaperActivity : ComponentActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(14), dp(18), dp(16))
         }
-        controlsContent.addView(TextView(this).apply {
-            setText(R.string.custom_wallpaper_crop_instructions)
-            setTextColor(0xCCFFFFFF.toInt())
-            textSize = 13f
-            gravity = Gravity.CENTER
-        }, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-        ))
+        controlsContent.addView(
+            TextView(this).apply {
+                setText(R.string.custom_wallpaper_crop_instructions)
+                setTextColor(0xCCFFFFFF.toInt())
+                textSize = 13f
+                gravity = Gravity.CENTER
+            },
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ),
+        )
 
         val zoomRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(10), 0, dp(6))
         }
-        zoomRow.addView(TextView(this).apply {
-            setText(R.string.custom_wallpaper_zoom)
-            setTextColor(android.graphics.Color.WHITE)
-            textSize = 13f
-        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        zoomRow.addView(
+            TextView(this).apply {
+                setText(R.string.custom_wallpaper_zoom)
+                setTextColor(android.graphics.Color.WHITE)
+                textSize = 13f
+            },
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+        )
         zoomValue = TextView(this).apply {
             setTextColor(0xCCFFFFFF.toInt())
             textSize = 13f
@@ -194,25 +212,31 @@ class CustomHomeWallpaperActivity : ComponentActivity() {
         setSaveEnabled(false)
 
         listOf(resetButton, changeButton, saveButton).forEachIndexed { index, button ->
-            actions.addView(button, LinearLayout.LayoutParams(
-                0,
-                dp(48),
-                if (index == 2) 1.25f else 1f,
-            ).apply {
-                if (index > 0) marginStart = dp(8)
-            })
+            actions.addView(
+                button,
+                LinearLayout.LayoutParams(
+                    0,
+                    dp(48),
+                    if (index == 2) 1.25f else 1f,
+                ).apply {
+                    if (index > 0) marginStart = dp(8)
+                },
+            )
         }
         controlsContent.addView(actions)
         controls.addView(controlsContent)
-        root.addView(controls, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            Gravity.BOTTOM,
-        ).apply {
-            marginStart = dp(12)
-            marginEnd = dp(12)
-            bottomMargin = dp(12)
-        })
+        root.addView(
+            controls,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM,
+            ).apply {
+                marginStart = dp(12)
+                marginEnd = dp(12)
+                bottomMargin = dp(12)
+            },
+        )
 
         cropView.onCropTransformChanged = { transform ->
             val progress = ((transform.zoom - 1f) / 3f * 300f).toInt().coerceIn(0, 300)

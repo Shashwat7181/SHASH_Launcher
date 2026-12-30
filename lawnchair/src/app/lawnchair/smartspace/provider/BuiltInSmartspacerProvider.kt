@@ -5,19 +5,19 @@
 
 package app.lawnchair.smartspace.provider
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.app.AlarmManager
-import android.app.PendingIntent
-import android.provider.AlarmClock
 import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.graphics.drawable.Icon
 import android.icu.text.SimpleDateFormat
-import android.database.ContentObserver
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.provider.AlarmClock
 import android.provider.CalendarContract
 import app.lawnchair.smartspace.model.SmartspaceAction
 import app.lawnchair.smartspace.model.SmartspaceScores
