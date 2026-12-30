@@ -570,9 +570,9 @@
 
     <!-- Smartspacer strings -->
     <string name="maximum_number_of_targets">Maximum number of targets</string>
-    <string name="open_smartspacer_settings">Open Smartspacer settings</string>
-    <string name="smartspacer_settings">Smartspacer settings</string>
-    <string name="smartspacer_expanded_view">Expanded Smartspacer view</string>
+    <string name="open_smartspacer_settings">Open Shashwat Smartspacer settings</string>
+    <string name="smartspacer_settings">Shashwat Smartspacer settings</string>
+    <string name="smartspacer_expanded_view">Expanded Shashwat Smartspacer view</string>
 
     <!-- Setup settings -->
     <string name="smartspace_requires_setup">Tap to set up</string>
@@ -587,7 +587,7 @@
     <string name="smartspace_mode_lawnchair" translatable="false">Shashwat Launcher</string>
     <string name="smartspace_mode_google">Google</string>
     <string name="smartspace_mode_google_search">Google Search</string>
-    <string name="smartspace_mode_smartspacer" translatable="false">Smartspacer</string>
+    <string name="smartspace_mode_smartspacer" translatable="false">Shashwat Smartspacer</string>
 
     <!-- Miscellaneous Smartspace strings -->
     <string name="smartspace_media_info_separator">" — "</string>
