@@ -46,10 +46,8 @@ class FeedBridge(private val context: Context) {
     @JvmOverloads
     fun resolveBridge(customPackage: String = prefs.feedProvider.get()): BridgeInfo? {
         val customBridge = customBridgeOrNull(customPackage)
-        val feedProvider = customPackage.toBoolean()
         return when {
             customBridge != null -> customBridge
-            !shouldUseFeed && !feedProvider -> null
             else -> bridgePackages.firstOrNull { it.isAvailable() }
         }
     }
@@ -130,6 +128,13 @@ class FeedBridge(private val context: Context) {
     private inner class CustomBridgeInfo(packageName: String) : BridgeInfo(packageName, 0) {
         override val signatureHash = whitelist[packageName]?.toInt() ?: -1
         val ignoreWhitelist = prefs.ignoreFeedWhitelist.get()
+
+        override fun isAvailable(): Boolean {
+            if (!super.isAvailable()) return false
+            // The bundled service is the built-in feed, not a third-party provider.
+            return packageName != context.packageName || bridgePackages.any { it.isAvailable() }
+        }
+
         override fun isSigned(): Boolean {
             if (packageName == context.packageName) return true
             if (signatureHash == -1 && Utilities.ATLEAST_P) {
@@ -150,18 +155,7 @@ class FeedBridge(private val context: Context) {
         override fun isSigned(): Boolean = true
 
         override fun isAvailable(): Boolean {
-            if (!super.isAvailable()) return false
-            val uri = Uri.parse("app://${context.packageName}:${Process.myUid()}")
-                .buildUpon()
-                .appendQueryParameter("v", 7.toString())
-                .appendQueryParameter("cv", 9.toString())
-                .build()
-            return context.packageManager.resolveService(
-                Intent(OVERLAY_ACTION)
-                    .setPackage(GOOGLE_FEED_PACKAGE_NAME)
-                    .setData(uri),
-                0,
-            ) != null
+            return super.isAvailable()
         }
     }
 
@@ -172,7 +166,6 @@ class FeedBridge(private val context: Context) {
     ) {
         private const val TAG = "FeedBridge"
         private const val OVERLAY_ACTION = "com.android.launcher3.WINDOW_OVERLAY"
-        private const val GOOGLE_FEED_PACKAGE_NAME = "com.google.android.googlequicksearchbox"
 
         private val whitelist = mutableMapOf<String, Long?>()
 
@@ -198,7 +191,9 @@ class FeedBridge(private val context: Context) {
             .filter { getInstance(context).CustomBridgeInfo(it.packageName).isSigned() }
 
         @JvmStatic
-        fun useBridge(context: Context) = getInstance(context).let { it.shouldUseFeed || it.customBridgeAvailable() }
+        fun useBridge(context: Context) = getInstance(context).let {
+            it.shouldUseFeed || it.customBridgeAvailable() || it.bridgePackages.any { bridge -> bridge.isAvailable() }
+        }
     }
 
     init {

@@ -8,6 +8,7 @@ import app.lawnchair.FeedBridge
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
+import app.lawnchair.quickfeed.QuickFeedPanelController
 import com.android.launcher3.Launcher
 import com.android.launcher3.LauncherPrefs
 import com.android.systemui.plugins.shared.LauncherOverlayManager
@@ -35,6 +36,7 @@ class OverlayCallbackImpl(private val mLauncher: LawnchairLauncher) :
     private var mLauncherOverlayCallbacks: LauncherOverlayCallbacks? = null
     private var mWasOverlayAttached = false
     private var mFlags = 0
+    private var quickFeedPanel: QuickFeedPanelController? = null
 
     init {
         val prefs = PreferenceManager2.getInstance(mLauncher)
@@ -64,6 +66,7 @@ class OverlayCallbackImpl(private val mLauncher: LawnchairLauncher) :
     }
 
     override fun onDetachedFromWindow() {
+        quickFeedPanel?.close()
         mClient.onDetachedFromWindow()
     }
 
@@ -90,16 +93,20 @@ class OverlayCallbackImpl(private val mLauncher: LawnchairLauncher) :
     }
 
     override fun onActivityPaused() {
+        quickFeedPanel?.close()
         mClient.onPause()
     }
 
     override fun onActivityStopped() {
+        quickFeedPanel?.close()
         mClient.onStop()
     }
 
     fun onActivitySaveInstanceState(activity: Activity, bundle: Bundle) = Unit
 
     override fun onActivityDestroyed() {
+        quickFeedPanel?.close()
+        quickFeedPanel = null
         mClient.onDestroy()
     }
 
@@ -112,6 +119,9 @@ class OverlayCallbackImpl(private val mLauncher: LawnchairLauncher) :
     }
 
     override fun onServiceStateChanged(overlayAttached: Boolean) {
+        if (!overlayAttached) {
+            quickFeedPanel?.close()
+        }
         if (overlayAttached != mWasOverlayAttached) {
             mWasOverlayAttached = overlayAttached
             mLauncher.setLauncherOverlay(if (overlayAttached) this else null)
@@ -127,6 +137,14 @@ class OverlayCallbackImpl(private val mLauncher: LawnchairLauncher) :
     }
 
     override fun onScrollChange(progress: Float, rtl: Boolean) {
+        if (progress > 0.015f) {
+            if (quickFeedPanel == null) {
+                quickFeedPanel = QuickFeedPanelController(mLauncher)
+            }
+            quickFeedPanel?.update(progress, rtl)
+        } else {
+            quickFeedPanel?.close()
+        }
         mClient.setScroll(progress)
     }
 
