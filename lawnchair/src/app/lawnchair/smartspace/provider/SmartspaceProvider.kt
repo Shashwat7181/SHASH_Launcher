@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.Context
 import app.lawnchair.smartspace.model.SmartspaceAction
 import app.lawnchair.smartspace.model.SmartspaceTarget
+import app.lawnchair.data.smartspacer.SmartspacerRegistry
+import app.lawnchair.data.smartspacer.SmartspacerTargetEntity
 import app.lawnchair.ui.preferences.PreferenceActivity
 import app.lawnchair.ui.preferences.navigation.Smartspace
 import app.lawnchair.util.dropWhileBusy
@@ -24,6 +26,7 @@ import kotlinx.coroutines.flow.shareIn
 class SmartspaceProvider @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : SafeCloseable {
+    private val registry = SmartspacerRegistry(context)
 
     val dataSources = listOf(
         SmartspaceWidgetReader(context),
@@ -38,6 +41,20 @@ class SmartspaceProvider @Inject constructor(
         BuiltInNotificationProvider(context),
         BuiltInDigitalWellbeingProvider(context),
     )
+
+    init {
+        registry.registerTargets(
+            dataSources.mapIndexed { index, source ->
+                SmartspacerTargetEntity(
+                    id = "shashwat-built-in-$index",
+                    authority = context.packageName,
+                    packageName = context.packageName,
+                    label = context.getString(source.providerName),
+                    rank = index,
+                )
+            },
+        )
+    }
 
     private val state = dataSources
         .map { it.targets }
