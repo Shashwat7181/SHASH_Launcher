@@ -33,6 +33,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -91,6 +92,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.onDispose
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -125,14 +127,15 @@ class QuickFeedPanelController(private val context: Context) {
 
     fun update(progress: Float, rtl: Boolean) {
         val normalized = if (progress.isFinite()) progress.coerceIn(0f, 1f) else 0f
-        if (normalized <= MIN_VISIBLE_PROGRESS) {
+        if (normalized < 0.08f) {
             removePanel()
             return
         }
         val view = panel ?: createPanel().also { panel = it }
         val width = view.width.toFloat().takeIf { it > 0f } ?: view.resources.displayMetrics.widthPixels.toFloat()
-        view.translationX = if (rtl) width * (1f - normalized) else width * (normalized - 1f)
-        view.alpha = normalized
+        val reveal = normalized.coerceIn(0f, 1f)
+        view.translationX = if (rtl) width * (1f - reveal) else width * (reveal - 1f)
+        view.alpha = reveal
     }
 
     fun close() {
@@ -147,7 +150,7 @@ class QuickFeedPanelController(private val context: Context) {
             view.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
             view.setContent { QuickFeedScreen() }
             view.visibility = android.view.View.VISIBLE
-            view.elevation = 24.dp.value * context.resources.displayMetrics.density
+            view.elevation = 12.dp.value * context.resources.displayMetrics.density
             parent.addView(
                 view,
                 FrameLayout.LayoutParams(
@@ -245,12 +248,14 @@ private fun QuickFeedScreen() {
         animationSpec = tween(260),
         label = "feed-background",
     )
-    val visibleArticles = articles.filter { article ->
-        when (selectedFilter) {
-            FILTER_TECH -> article.category == "Tech"
-            FILTER_NEWS -> article.category != "Tech"
-            FILTER_SAVED -> article.saved
-            else -> true
+    val visibleArticles = remember(articles, selectedFilter) {
+        articles.filter { article ->
+            when (selectedFilter) {
+                FILTER_TECH -> article.category == "Tech"
+                FILTER_NEWS -> article.category != "Tech"
+                FILTER_SAVED -> article.saved
+                else -> true
+            }
         }
     }
 
@@ -291,6 +296,9 @@ private fun QuickFeedScreen() {
                         onRefresh = ::refreshArticles,
                         onCustomize = { showCustomize = true },
                     )
+                }
+                item(key = "search") {
+                    SearchBar(onSearch = { openSearch(context) })
                 }
                 item(key = "bento") {
                     BentoGrid(
@@ -403,52 +411,79 @@ private fun DashboardHeader(
         in 12..16 -> "Good afternoon"
         else -> "Good evening"
     }
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.primaryContainer,
+    Card(
+        modifier = Modifier.fillMaxWidth().height(116.dp),
+        shape = RoundedCornerShape(30.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF172A54)),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 10.dp, top = 16.dp, bottom = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(16.dp)
+                    .size(64.dp)
+                    .clip(RoundedCornerShape(32.dp))
+                    .background(Color(0xFF5B8DEF)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("SM", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            }
+            Column(modifier = Modifier.fillMaxSize().padding(start = 20.dp, end = 92.dp, top = 16.dp, bottom = 14.dp)) {
                 Text(
-                    "SHASHWAT / PERSONAL FEED",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    fontWeight = FontWeight.SemiBold,
+                    "$greeting",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color(0xFFD7E2FF),
                 )
-                Spacer(Modifier.height(4.dp))
                 Text(
-                    "$greeting, Shashwat",
+                    "Shashwat Mishra",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    color = Color.White,
                 )
                 Text(
-                    "A smarter start, curated by Shashwat Mishra",
+                    "Dream Big... Achieve Bigger...",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f),
+                    color = Color(0xFFCAD7FF),
                 )
             }
-            Column(horizontalAlignment = Alignment.End) {
+            Row(modifier = Modifier.align(Alignment.TopEnd).padding(end = 2.dp, top = 2.dp)) {
                 IconButton(onClick = onRefresh, enabled = !refreshing) {
-                    Icon(
-                        Icons.Default.Refresh,
-                        contentDescription = "Refresh feed",
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
+                    Icon(Icons.Default.Refresh, null, tint = Color.White)
                 }
                 IconButton(onClick = onCustomize) {
-                    Icon(
-                        Icons.Default.Tune,
-                        contentDescription = "Customize feed",
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
+                    Icon(Icons.Default.Tune, null, tint = Color.White)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SearchBar(onSearch: () -> Unit) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .clickable(onClick = onSearch),
+        shape = RoundedCornerShape(32.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+        ),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Text(
+                "Search anything...",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -764,68 +799,67 @@ private fun ArticleCard(
     val context = LocalContext.current
     Card(
         modifier = modifier,
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        shape = RoundedCornerShape(26.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { openArticle(article.link, context) }
-                .padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Column(modifier = Modifier.fillMaxWidth().clickable { openArticle(article.link, context) }) {
             if (article.imageUrl.isNotBlank()) {
                 AsyncImage(
                     model = article.imageUrl,
                     contentDescription = article.title,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(88.dp).clip(RoundedCornerShape(18.dp)),
+                    modifier = Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)),
                 )
             } else {
                 Box(
                     modifier = Modifier
-                        .size(82.dp)
-                        .clip(RoundedCornerShape(18.dp))
+                        .fillMaxWidth()
+                        .height(190.dp)
+                        .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(article.category, style = MaterialTheme.typography.labelSmall)
+                    Text(article.category, style = MaterialTheme.typography.headlineSmall)
                 }
             }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    article.category.uppercase(Locale.getDefault()),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    article.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 2,
-                )
-                Text(
-                    article.description.take(MAX_DESCRIPTION_LENGTH),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                )
-                Text(
-                    articleSource(article.link),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                )
-            }
-            IconButton(onClick = onToggleBookmark) {
-                Icon(
-                    imageVector = if (article.saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                    contentDescription = if (article.saved) "Remove bookmark" else "Save for later",
-                    tint = MaterialTheme.colorScheme.primary,
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 14.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(
+                        article.category.uppercase(Locale.getDefault()),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        article.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                    )
+                    Text(
+                        article.description.take(MAX_DESCRIPTION_LENGTH),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                    )
+                    Text(
+                        articleSource(article.link),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                    )
+                }
+                IconButton(onClick = onToggleBookmark) {
+                    Icon(
+                        imageVector = if (article.saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                        contentDescription = if (article.saved) "Remove bookmark" else "Save for later",
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
         }
     }

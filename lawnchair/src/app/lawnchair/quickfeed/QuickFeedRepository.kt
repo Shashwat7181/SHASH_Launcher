@@ -264,7 +264,7 @@ class QuickFeedRepository(context: Context) {
                                 description = description,
                                 date = date,
                                 category = classifyCategory(category, title, description),
-                                imageUrl = imageUrl,
+                                imageUrl = extractImageUrl(imageUrl, description),
                             )
                         }
                         insideEntry = false
@@ -361,6 +361,27 @@ class QuickFeedRepository(context: Context) {
         return json.toString()
     }
 
+    private fun extractImageUrl(
+        existingUrl: String,
+        description: String,
+    ): String {
+        if (existingUrl.startsWith("http")) return existingUrl
+        val patterns = listOf(
+            Regex("""<img[^>]+src=["']([^"']+)["']""", RegexOption.IGNORE_CASE),
+            Regex("""https?://[^ <>"']+\.(?:jpg|jpeg|png|webp)(?:\?[^ <>"']*)?""", RegexOption.IGNORE_CASE),
+        )
+        patterns.forEach { pattern ->
+            val match = pattern.find(description)
+            val candidate = match?.groupValues?.getOrNull(1)?.ifBlank { match.value }.orEmpty()
+            if (candidate.startsWith("http")) {
+                return candidate
+                    .replace("&amp;", "&")
+                    .replace("&quot;", "")
+            }
+        }
+        return ""
+    }
+
     private fun classifyCategory(category: String, title: String, description: String): String {
         val text = "$category $title $description".lowercase()
         val technologyTerms = listOf(
@@ -388,7 +409,7 @@ class QuickFeedRepository(context: Context) {
         const val KEY_SETTINGS = "settings"
         const val CONNECTION_TIMEOUT_MS = 8_000
         const val MAX_FEEDS = 8
-        const val MAX_ARTICLES = 24
+        const val MAX_ARTICLES = 18
         val VALID_CARD_IDS = QuickFeedSettings.DEFAULT_VISIBLE_CARDS
         val VALID_THEME_MODES = setOf(
             QuickFeedSettings.THEME_SYSTEM,

@@ -137,15 +137,16 @@ class OverlayCallbackImpl(private val mLauncher: LawnchairLauncher) :
     }
 
     override fun onScrollChange(progress: Float, rtl: Boolean) {
-        if (progress > 0.015f) {
+        val safeProgress = if (progress.isFinite()) progress.coerceIn(0f, 1f) else 0f
+        if (safeProgress >= 0.72f) {
             if (quickFeedPanel == null) {
                 quickFeedPanel = QuickFeedPanelController(mLauncher)
             }
-            quickFeedPanel?.update(progress, rtl)
-        } else {
+            quickFeedPanel?.update(safeProgress, rtl)
+        } else if (safeProgress < 0.08f) {
             quickFeedPanel?.close()
         }
-        mClient.setScroll(progress)
+        mClient.setScroll(safeProgress)
     }
 
     override fun setOverlayCallbacks(callbacks: LauncherOverlayCallbacks?) {
