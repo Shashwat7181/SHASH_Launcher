@@ -450,10 +450,10 @@
     <string name="onboarding_major_upgrade_subtitle">Nelerin yeni olduğunu görün</string>
     <string name="onboarding_welcome">Shashwat Launcher\'e Hoş Geldiniz!</string>
     <string name="onboarding_swipe_up">Uygulama çekmecesini açmak için yukarı kaydırın</string>
-    <!-- Smartspacer strings -->
+    <!-- Shashwat Smartspace strings -->
     <string name="maximum_number_of_targets">Maksimum hedef sayısı</string>
-    <string name="open_smartspacer_settings">Smartspacer ayarlarını aç</string>
-    <string name="smartspacer_settings">Smartspacer ayarları</string>
+    <string name="open_smartspacer_settings">Shashwat Smartspace ayarlarını aç</string>
+    <string name="smartspacer_settings">Shashwat Smartspace ayarları</string>
     <!-- Setup settings -->
     <string name="smartspace_requires_setup">Kurulum için dokunun</string>
     <string name="event_provider_missing_notification_dots"><xliff:g example="My Provider" id="providerName">%1$s</xliff:g> kullanmak için bildirim noktalarını açın</string>

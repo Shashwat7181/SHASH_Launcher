@@ -444,10 +444,10 @@
     <string name="onboarding_major_upgrade_subtitle">มาดูกันว่ามีอะไรใหม่บ้าง</string>
     <string name="onboarding_welcome">ยินดีต้อนรับเข้าสู่ Shashwat Launcher!</string>
     <string name="onboarding_swipe_up">ปัดขึ้นเพื่อเปิดรายการแอป</string>
-    <!-- Smartspacer strings -->
+    <!-- Shashwat Smartspace strings -->
     <string name="maximum_number_of_targets">จำนวนผลลัพธ์สูงสุดของทาร์เก็ต</string>
-    <string name="open_smartspacer_settings">เปิดการตั้งค่าของ Smartspacer</string>
-    <string name="smartspacer_settings">การตั้งค่าของ Smartspacer</string>
+    <string name="open_smartspacer_settings">เปิดการตั้งค่าของ Shashwat Smartspace</string>
+    <string name="smartspacer_settings">การตั้งค่าของ Shashwat Smartspace</string>
     <!-- Setup settings -->
     <string name="smartspace_requires_setup">แตะเพื่อตั้งค่า</string>
     <string name="event_provider_missing_notification_dots">หากต้องการใช้ <xliff:g example="My Provider" id="providerName">%1$s</xliff:g> ให้เปิดจุดแสดงการแจ้งเตือน</string>

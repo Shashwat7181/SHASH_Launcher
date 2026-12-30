@@ -462,10 +462,10 @@
     <string name="onboarding_major_upgrade_subtitle">Что нового?</string>
     <string name="onboarding_welcome">Добро пожаловать в Shashwat Launcher!</string>
     <string name="onboarding_swipe_up">Смахните вверх, чтобы открыть Меню приложений</string>
-    <!-- Smartspacer strings -->
+    <!-- Shashwat Smartspace strings -->
     <string name="maximum_number_of_targets">Макс. кол-во целей</string>
-    <string name="open_smartspacer_settings">Открыть настройки Smartspacer</string>
-    <string name="smartspacer_settings">Настройки Smartspacer</string>
+    <string name="open_smartspacer_settings">Открыть настройки Shashwat Smartspace</string>
+    <string name="smartspacer_settings">Настройки Shashwat Smartspace</string>
     <!-- Setup settings -->
     <string name="smartspace_requires_setup">Нажмите для настройки</string>
     <string name="event_provider_missing_notification_dots">Чтобы использовать <xliff:g example="My Provider" id="providerName">%1$s</xliff:g>, включите Точки уведомлений</string>

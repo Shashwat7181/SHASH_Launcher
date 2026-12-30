@@ -444,10 +444,10 @@
     <string name="onboarding_major_upgrade_subtitle">看看新变化</string>
     <string name="onboarding_welcome">欢迎来到 Shashwat Launcher！</string>
     <string name="onboarding_swipe_up">上滑打开应用抽屉</string>
-    <!-- Smartspacer strings -->
+    <!-- Shashwat Smartspace strings -->
     <string name="maximum_number_of_targets">目标数量上限</string>
-    <string name="open_smartspacer_settings">打开 Smartspacer 设置</string>
-    <string name="smartspacer_settings">Smartspacer设置</string>
+    <string name="open_smartspacer_settings">打开 Shashwat Smartspace 设置</string>
+    <string name="smartspacer_settings">Shashwat Smartspace设置</string>
     <!-- Setup settings -->
     <string name="smartspace_requires_setup">点击以设置</string>
     <string name="event_provider_missing_notification_dots">要使用<xliff:g example="My Provider" id="providerName">%1$s</xliff:g>，启用通知点</string>

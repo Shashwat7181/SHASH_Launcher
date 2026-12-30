@@ -474,10 +474,10 @@
     <string name="onboarding_major_upgrade_subtitle">اطلع على الجديد</string>
     <string name="onboarding_welcome">مرحبًا بك في Shashwat Launcher!</string>
     <string name="onboarding_swipe_up">اسحب للأعلى لفتح درج التطبيقات</string>
-    <!-- Smartspacer strings -->
+    <!-- Shashwat Smartspace strings -->
     <string name="maximum_number_of_targets">الحد الأقصى لعدد الأهداف</string>
-    <string name="open_smartspacer_settings">فتح إعدادات Smartspacer</string>
-    <string name="smartspacer_settings">إعدادات Smartspacer</string>
+    <string name="open_smartspacer_settings">فتح إعدادات Shashwat Smartspace</string>
+    <string name="smartspacer_settings">إعدادات Shashwat Smartspace</string>
     <!-- Setup settings -->
     <string name="smartspace_requires_setup">اضغط للإعداد</string>
     <string name="event_provider_missing_notification_dots">لاستخدام <xliff:g example="My Provider" id="providerName">%1$s</xliff:g>، فعّل نقاط الإشعارات</string>

@@ -462,10 +462,10 @@
     <string name="onboarding_major_upgrade_subtitle">See what\'s new</string>
     <string name="onboarding_welcome">Vítejte v Shashwat Launcheru!</string>
     <string name="onboarding_swipe_up">Swipe up to open the app drawer</string>
-    <!-- Smartspacer strings -->
+    <!-- Shashwat Smartspace strings -->
     <string name="maximum_number_of_targets">Maximum number of targets</string>
-    <string name="open_smartspacer_settings">Otevřít nastavení Smartspacer</string>
-    <string name="smartspacer_settings">Nastavení Smartspacer</string>
+    <string name="open_smartspacer_settings">Otevřít nastavení Shashwat Smartspace</string>
+    <string name="smartspacer_settings">Nastavení Shashwat Smartspace</string>
     <!-- Setup settings -->
     <string name="smartspace_requires_setup">Klepnutím nastavíte</string>
     <string name="event_provider_missing_notification_dots">To use <xliff:g example="My Provider" id="providerName">%1$s</xliff:g>, turn on notification dots</string>

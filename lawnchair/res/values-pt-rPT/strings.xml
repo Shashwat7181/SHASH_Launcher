@@ -450,10 +450,10 @@
     <string name="onboarding_major_upgrade_subtitle">Ver o que há de novo</string>
     <string name="onboarding_welcome">Bem-vindo ao Shashwat Launcher!</string>
     <string name="onboarding_swipe_up">Deslizar para cima para abrir o menu de aplicações</string>
-    <!-- Smartspacer strings -->
+    <!-- Shashwat Smartspace strings -->
     <string name="maximum_number_of_targets">Número máximo de alvos</string>
-    <string name="open_smartspacer_settings">Abrir definições do Smartspacer</string>
-    <string name="smartspacer_settings">Definições do Smartspacer</string>
+    <string name="open_smartspacer_settings">Abrir definições do Shashwat Smartspace</string>
+    <string name="smartspacer_settings">Definições do Shashwat Smartspace</string>
     <!-- Setup settings -->
     <string name="smartspace_requires_setup">Toque para configurar</string>
     <string name="event_provider_missing_notification_dots">Para usar <xliff:g example="My Provider" id="providerName">%1$s</xliff:g>, ative os pontos de notificação</string>

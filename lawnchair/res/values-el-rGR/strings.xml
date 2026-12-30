@@ -450,10 +450,10 @@
     <string name="onboarding_major_upgrade_subtitle">Δείτε τι νέο υπάρχει</string>
     <string name="onboarding_welcome">Καλώς ήρθατε στον εκκινητή Shashwat Launcher!</string>
     <string name="onboarding_swipe_up">Σύρετε προς τα πάνω για να ανοίξετε το συρτάρι εφαρμογών</string>
-    <!-- Smartspacer strings -->
+    <!-- Shashwat Smartspace strings -->
     <string name="maximum_number_of_targets">Μέγιστος αριθμός στόχων</string>
-    <string name="open_smartspacer_settings">Άνοιγμα ρυθμίσεων του Smartspacer</string>
-    <string name="smartspacer_settings">Ρυθμίσεις του Smartspacer</string>
+    <string name="open_smartspacer_settings">Άνοιγμα ρυθμίσεων του Shashwat Smartspace</string>
+    <string name="smartspacer_settings">Ρυθμίσεις του Shashwat Smartspace</string>
     <!-- Setup settings -->
     <string name="smartspace_requires_setup">Πατήστε για ρύθμιση</string>
     <string name="event_provider_missing_notification_dots">Για να χρησιμοποιήσετε <xliff:g example="Ο Πάροχός μου" id="providerName">%1$s</xliff:g>, ενεργοποιήστε τις κουκκίδες ειδοποιήσεων</string>

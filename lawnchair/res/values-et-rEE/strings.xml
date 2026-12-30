@@ -450,10 +450,10 @@
     <string name="onboarding_major_upgrade_subtitle">Vaata, mis on uut</string>
     <string name="onboarding_welcome">Tere tulemast Shashwat Launcheri kasutajaks!</string>
     <string name="onboarding_swipe_up">Rakendusesahtli avamiseks libista üles</string>
-    <!-- Smartspacer strings -->
+    <!-- Shashwat Smartspace strings -->
     <string name="maximum_number_of_targets">Maksimaalne sihtmärkide arv</string>
-    <string name="open_smartspacer_settings">Avage rakenduse Smartspacer seaded</string>
-    <string name="smartspacer_settings">Rakenduse Smartspacer seaded</string>
+    <string name="open_smartspacer_settings">Avage rakenduse Shashwat Smartspace seaded</string>
+    <string name="smartspacer_settings">Rakenduse Shashwat Smartspace seaded</string>
     <!-- Setup settings -->
     <string name="smartspace_requires_setup">Seadistamiseks puuduta</string>
     <string name="event_provider_missing_notification_dots">Teenuse <xliff:g example="My Provider" id="providerName">%1$s</xliff:g> kasutamiseks lülita märguandetäpid sisse</string>
