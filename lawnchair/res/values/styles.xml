@@ -226,6 +226,14 @@
         <item name="keyShadowOffsetY">@dimen/key_text_shadow_dy</item>
     </style>
 
+    <style name="TextAppearance.Smartspacer.Page.Title.Preview" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textSize">18sp</item>
+    </style>
+
+    <style name="TextAppearance.Smartspacer.Page.Subtitle.Preview" parent="TextAppearance.Material3.BodyMedium" />
+
+    <style name="TextAppearance.Smartspacer.Page.Popup.Preview" parent="TextAppearance.Material3.BodyMedium" />
+
     <style name="TextAppearance.Smartspacer.Page.Title" parent="TextAppearance.Smartspacer.Page.Title.Preview">
         <item name="android:fontFamily">variable-title-medium-emphasized</item>
         <item name="customFontType">@id/font_heading</item>
