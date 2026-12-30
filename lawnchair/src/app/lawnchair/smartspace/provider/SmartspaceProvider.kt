@@ -33,6 +33,10 @@ class SmartspaceProvider @Inject constructor(
         OnboardingProvider(context),
         BuiltInGreetingProvider(context),
         BuiltInDateProvider(context),
+        BuiltInCalendarProvider(context),
+        BuiltInNextAlarmProvider(context),
+        BuiltInNotificationProvider(context),
+        BuiltInDigitalWellbeingProvider(context),
     )
 
     private val state = dataSources

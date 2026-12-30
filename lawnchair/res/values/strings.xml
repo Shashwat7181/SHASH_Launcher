@@ -539,6 +539,10 @@
     <string name="smartspace_date">Date</string>
     <string name="smartspace_time">Time</string>
     <string name="smartspace_time_format">Time format</string>
+    <string name="smartspace_calendar_event">Calendar event</string>
+    <string name="smartspace_next_alarm">Next alarm</string>
+    <string name="smartspace_notifications">Notifications</string>
+    <string name="smartspace_digital_wellbeing">Digital wellbeing</string>
     <string name="smartspace_time_follow_system">Follow system</string>
     <string name="smartspace_time_12_hour_format">12-hour format</string>
     <string name="smartspace_time_24_hour_format">24-hour format</string>
