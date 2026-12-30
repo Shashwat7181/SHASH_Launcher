@@ -64,7 +64,11 @@ class SmartspacerExpandedPanelController(private val context: Context) {
 
     fun close() {
         panel?.disposeComposition()
-        panel?.let(host::removeView)
+        val currentPanel = panel
+        val currentHost = host
+        if (currentPanel != null && currentHost != null) {
+            currentHost.removeView(currentPanel)
+        }
         panel = null
         host = null
     }
