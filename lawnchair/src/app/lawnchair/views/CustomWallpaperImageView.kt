@@ -40,6 +40,7 @@ class CustomWallpaperImageView @JvmOverloads constructor(
     private var appliedWidth = 0
     private var appliedHeight = 0
     private var scaleDetector: ScaleGestureDetector? = null
+    var onCropTransformChanged: ((CustomHomeWallpaper.CropTransform) -> Unit)? = null
 
     init {
         scaleType = ScaleType.MATRIX
@@ -74,6 +75,7 @@ class CustomWallpaperImageView @JvmOverloads constructor(
             offsetY = transform.offsetY.coerceIn(-1f, 1f),
         )
         appliedDrawable = null
+        onCropTransformChanged?.invoke(cropTransform)
         invalidate()
     }
 
