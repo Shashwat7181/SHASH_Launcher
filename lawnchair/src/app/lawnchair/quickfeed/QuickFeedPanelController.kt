@@ -92,7 +92,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.onDispose
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -124,6 +123,7 @@ import kotlinx.coroutines.launch
 class QuickFeedPanelController(private val context: Context) {
     private var panel: ComposeView? = null
     private var host: ViewGroup? = null
+    private var revealWidth = 0f
 
     fun update(progress: Float, rtl: Boolean) {
         val normalized = if (progress.isFinite()) progress.coerceIn(0f, 1f) else 0f
@@ -132,9 +132,12 @@ class QuickFeedPanelController(private val context: Context) {
             return
         }
         val view = panel ?: createPanel().also { panel = it }
-        val width = view.width.toFloat().takeIf { it > 0f } ?: view.resources.displayMetrics.widthPixels.toFloat()
+        if (revealWidth <= 0f) {
+            revealWidth = view.width.toFloat().takeIf { it > 0f }
+                ?: view.resources.displayMetrics.widthPixels.toFloat()
+        }
         val reveal = normalized.coerceIn(0f, 1f)
-        view.translationX = if (rtl) width * (1f - reveal) else width * (reveal - 1f)
+        view.translationX = if (rtl) revealWidth * (1f - reveal) else revealWidth * (reveal - 1f)
         view.alpha = reveal
     }
 
@@ -168,6 +171,7 @@ class QuickFeedPanelController(private val context: Context) {
         }
         panel = null
         host = null
+        revealWidth = 0f
     }
 
     private fun Context.findActivityDecor(): ViewGroup? {
@@ -179,10 +183,6 @@ class QuickFeedPanelController(private val context: Context) {
             current = current.baseContext
         }
         return null
-    }
-
-    private companion object {
-        const val MIN_VISIBLE_PROGRESS = 0.015f
     }
 }
 
@@ -208,7 +208,7 @@ private fun QuickFeedScreen() {
     var now by remember { mutableStateOf(Date()) }
 
     DisposableEffect(repository) {
-        onDispose(repository::cancelRequests)
+        this.onDispose(repository::cancelRequests)
     }
 
     LaunchedEffect(repository) {
