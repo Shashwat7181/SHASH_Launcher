@@ -103,6 +103,13 @@ class SoftwareUpdateManager private constructor(context: Context) {
     val state: StateFlow<SoftwareUpdateState> = mutableState.asStateFlow()
 
     init {
+        Shizuku.addRequestPermissionResultListener { requestCode, granted ->
+            if (requestCode == SHIZUKU_INSTALL_PERMISSION_REQUEST &&
+                granted == PackageManager.PERMISSION_GRANTED
+            ) {
+                installDownloadedUpdate()
+            }
+        }
         scope.launch {
             cleanupInstalledUpdate()
             val savedId = preferences.getLong(KEY_DOWNLOAD_ID, INVALID_DOWNLOAD_ID)
@@ -407,14 +414,19 @@ class SoftwareUpdateManager private constructor(context: Context) {
     private fun hasMatchingSigningCertificate(): Boolean {
         return try {
             val packageName = appContext.packageName
+            val signatureFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageManager.GET_SIGNING_CERTIFICATES
+            } else {
+                PackageManager.GET_SIGNATURES
+            }
             val archiveInfo = appContext.packageManager.getPackageArchiveInfo(
                 apkFile.absolutePath,
-                PackageManager.GET_SIGNING_CERTIFICATES,
+                signatureFlags,
             ) ?: return false
 
             val installedInfo = appContext.packageManager.getPackageInfo(
                 packageName,
-                PackageManager.GET_SIGNING_CERTIFICATES,
+                signatureFlags,
             )
 
             val archiveSignatures = signingCertificateDigests(archiveInfo)

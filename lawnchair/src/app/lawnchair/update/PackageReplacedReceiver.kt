@@ -24,20 +24,23 @@ package app.lawnchair.update
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.util.Log
+import app.lawnchair.ui.preferences.PreferenceActivity
 
 class PackageReplacedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
 
-        val homeIntent = Intent(Intent.ACTION_MAIN)
-            .addCategory(Intent.CATEGORY_HOME)
-            .setPackage(context.packageName)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        SoftwareUpdateManager.getInstance(context).updateInstallComplete()
+        val updateIntent = Intent(context, PreferenceActivity::class.java)
+            .setAction(Intent.ACTION_VIEW)
+            .setData(Uri.parse("lawnchair://settings/software-update"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         try {
-            context.startActivity(homeIntent)
+            context.startActivity(updateIntent)
         } catch (exception: android.content.ActivityNotFoundException) {
-            Log.e(TAG, "Launcher home activity was not found after package replacement", exception)
+            Log.e(TAG, "Software Update screen was not found after package replacement", exception)
         }
     }
 
