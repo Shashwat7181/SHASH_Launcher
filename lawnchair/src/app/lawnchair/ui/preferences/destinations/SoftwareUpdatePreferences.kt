@@ -40,8 +40,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.components.controls.ClickablePreference
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
-import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
 import app.lawnchair.ui.preferences.components.layout.PreferenceTemplate
+import app.lawnchair.ui.preferences.components.layout.TwoTabPreferenceLayout
 import app.lawnchair.update.SoftwareUpdateManager
 import com.android.launcher3.BuildConfig
 import com.android.launcher3.R
@@ -61,161 +61,162 @@ fun SoftwareUpdatePreferences(
         manager.checkForUpdates()
     }
 
-    PreferenceLayout(
+    TwoTabPreferenceLayout(
         label = stringResource(R.string.software_update),
         backArrowVisible = !LocalIsExpandedScreen.current,
         modifier = modifier,
-    ) {
-        PreferenceGroup {
-            PreferenceTemplate(
-                title = {
-                    Text(
-                        stringResource(
-                            R.string.software_update_current_version,
-                            BuildConfig.VERSION_DISPLAY_NAME,
-                            BuildConfig.VERSION_CODE,
-                        ),
-                    )
-                },
-                description = {
-                    val availableUpdate = state.update?.takeIf { it.versionCode > state.currentVersionCode }
-                    Text(
-                        state.message ?: availableUpdate?.let {
-                            stringResource(R.string.software_update_available, it.versionName)
-                        } ?: stringResource(R.string.software_update_not_checked),
-                    )
-                },
-            )
-            ClickablePreference(
-                label = if (state.isChecking) {
-                    stringResource(R.string.software_update_checking)
-                } else {
-                    stringResource(R.string.software_update_check)
-                },
-                onClick = { manager.checkForUpdates() },
-            )
-            state.message?.let { message ->
-                PreferenceTemplate(title = { Text(message) })
-            }
-        }
-
-        state.update?.takeIf { it.versionCode > state.currentVersionCode }?.let { update ->
-            PreferenceGroup(heading = stringResource(R.string.software_update_changelog)) {
+        firstPageLabel = stringResource(R.string.software_update_tab),
+        firstPageContent = {
+            PreferenceGroup {
                 PreferenceTemplate(
-                    title = { Text(stringResource(R.string.software_update_available, update.versionName)) },
-                    description = { Text(update.changelog.ifBlank { stringResource(R.string.software_update_download_unavailable) }) },
+                    title = {
+                        Text(
+                            stringResource(
+                                R.string.software_update_current_version,
+                                BuildConfig.VERSION_DISPLAY_NAME,
+                                BuildConfig.VERSION_CODE,
+                            ),
+                        )
+                    },
+                    description = {
+                        val availableUpdate = state.update?.takeIf { it.versionCode > state.currentVersionCode }
+                        Text(
+                            state.message ?: availableUpdate?.let {
+                                stringResource(R.string.software_update_available, it.versionName)
+                            } ?: stringResource(R.string.software_update_not_checked),
+                        )
+                    },
                 )
-                when {
-                    state.isDownloading -> {
-                        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                            LinearProgressIndicator(
-                                progress = { (state.downloadProgress ?: 0) / 100f },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+                ClickablePreference(
+                    label = if (state.isChecking) {
+                        stringResource(R.string.software_update_checking)
+                    } else {
+                        stringResource(R.string.software_update_check)
+                    },
+                    onClick = { manager.checkForUpdates() },
+                )
+            }
+
+            state.update?.takeIf { it.versionCode > state.currentVersionCode }?.let { update ->
+                PreferenceGroup(heading = stringResource(R.string.software_update_changelog)) {
+                    PreferenceTemplate(
+                        title = { Text(stringResource(R.string.software_update_available, update.versionName)) },
+                        description = {
                             Text(
-                                text = stringResource(R.string.software_update_progress, state.downloadProgress ?: 0),
-                                modifier = Modifier.padding(top = 8.dp),
+                                update.changelog.ifBlank {
+                                    stringResource(R.string.software_update_download_unavailable)
+                                },
+                            )
+                        },
+                    )
+                    when {
+                        state.isDownloading -> {
+                            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                                LinearProgressIndicator(
+                                    progress = { (state.downloadProgress ?: 0) / 100f },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Text(
+                                    text = stringResource(R.string.software_update_progress, state.downloadProgress ?: 0),
+                                    modifier = Modifier.padding(top = 8.dp),
+                                )
+                            }
+                        }
+
+                        state.downloadComplete && state.downloadedVersionCode == update.versionCode -> {
+                            ClickablePreference(
+                                label = stringResource(R.string.software_update_install),
+                                onClick = {
+                                    if (!context.packageManager.canRequestPackageInstalls()) {
+                                        context.startActivity(manager.unknownSourcesSettingsIntent())
+                                    } else {
+                                        manager.installDownloadedUpdateWithPackageInstaller()
+                                    }
+                                },
+                            )
+                        }
+
+                        update.apkUrl.isNotBlank() -> {
+                            ClickablePreference(
+                                label = stringResource(R.string.software_update_download),
+                                onClick = { manager.downloadUpdate(update) },
+                            )
+                        }
+
+                        else -> {
+                            PreferenceTemplate(
+                                title = { Text(stringResource(R.string.software_update_download_unavailable)) },
                             )
                         }
                     }
-
-                    state.downloadComplete -> {
-                        ClickablePreference(
-                            label = stringResource(R.string.software_update_install),
-                            onClick = {
-                                if (!context.packageManager.canRequestPackageInstalls()) {
-                                    context.startActivity(manager.unknownSourcesSettingsIntent())
-                                } else {
-                                    try {
-                                        context.startActivity(manager.installDownloadedUpdate())
-                                    } catch (exception: Exception) {
-                                        Log.e(TAG, "Could not open the package installer", exception)
-                                    }
-                                }
-                            },
-                        )
-                    }
-
-                    update.versionCode > state.currentVersionCode && update.apkUrl.isNotBlank() -> {
-                        ClickablePreference(
-                            label = stringResource(R.string.software_update_download),
-                            onClick = { manager.downloadUpdate() },
-                        )
-                    }
-
-                    update.versionCode > state.currentVersionCode -> {
-                        PreferenceTemplate(
-                            title = { Text(stringResource(R.string.software_update_download_unavailable)) },
-                        )
-                    }
                 }
             }
-        }
 
-        if (state.releases.isNotEmpty()) {
-            PreferenceGroup(heading = stringResource(R.string.software_update_version_history)) {
-                state.releases.forEach { release ->
-                    val badges = buildList {
-                        if (release.isLatest) add("Latest")
-                        if (release.channel == "stable") add("Stable")
-                        if (release.channel == "beta") add("Beta")
-                        if (release.channel == "alpha") add("Alpha")
-                        if (release.channel == "nightly") add("Nightly")
-                        if (release.versionCode == state.currentVersionCode) add("Installed")
-                    }.joinToString("  •  ")
-                    val actionLabel = when {
-                        release.versionCode == state.currentVersionCode ->
-                            stringResource(R.string.software_update_installed)
-                        release.versionCode < state.currentVersionCode ->
-                            stringResource(R.string.software_update_downgrade)
-                        else -> stringResource(R.string.software_update_download)
-                    }
-                    if (release.versionCode == state.currentVersionCode) {
-                        PreferenceTemplate(
-                            title = { Text(release.versionName) },
-                            description = { Text("$badges • Build ${release.versionCode}") },
-                        )
-                    } else if (state.downloadComplete &&
-                        state.downloadedVersionCode == release.versionCode
-                    ) {
-                        ClickablePreference(
-                            label = stringResource(R.string.software_update_install),
-                            subtitle = "$badges • Build ${release.versionCode}",
-                            onClick = {
-                                if (!context.packageManager.canRequestPackageInstalls()) {
-                                    context.startActivity(manager.unknownSourcesSettingsIntent())
-                                } else {
-                                    try {
-                                        context.startActivity(manager.installDownloadedUpdate())
-                                    } catch (exception: Exception) {
-                                        Log.e(TAG, "Could not open the package installer", exception)
-                                    }
-                                }
-                            },
-                        )
-                    } else {
-                        ClickablePreference(
-                            label = actionLabel,
-                            subtitle = "$badges • Build ${release.versionCode}",
-                            onClick = { manager.downloadUpdate(release) },
-                        )
-                    }
+            PreferenceGroup {
+                ClickablePreference(
+                    label = stringResource(R.string.software_update_website),
+                    subtitle = WEBSITE_URL,
+                    onClick = {
+                        try {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(WEBSITE_URL)))
+                        } catch (exception: Exception) {
+                            Log.e(TAG, "Could not open the launcher website", exception)
+                        }
+                    },
+                )
+            }
+        },
+        secondPageLabel = stringResource(R.string.software_update_downgrade_tab),
+        secondPageContent = {
+            if (state.releases.isEmpty()) {
+                PreferenceGroup {
+                    PreferenceTemplate(
+                        title = { Text(stringResource(R.string.software_update_not_checked)) },
+                    )
+                }
+            } else {
+                PreferenceGroup(heading = stringResource(R.string.software_update_version_history)) {
+                    state.releases
+                        .filter { it.versionCode <= state.currentVersionCode }
+                        .forEach { release ->
+                            val badges = buildList {
+                                if (release.isLatest) add("Latest")
+                                if (release.channel == "stable") add("Stable")
+                                if (release.channel == "beta") add("Beta")
+                                if (release.channel == "alpha") add("Alpha")
+                                if (release.channel == "nightly") add("Nightly")
+                                if (release.versionCode == state.currentVersionCode) add("Installed")
+                            }.joinToString(" • ")
+
+                            if (release.versionCode == state.currentVersionCode) {
+                                PreferenceTemplate(
+                                    title = { Text(release.versionName) },
+                                    description = { Text("$badges • Build ${release.versionCode}") },
+                                )
+                            } else if (state.downloadComplete &&
+                                state.downloadedVersionCode == release.versionCode
+                            ) {
+                                ClickablePreference(
+                                    label = stringResource(R.string.software_update_install),
+                                    subtitle = "$badges • Build ${release.versionCode}",
+                                    onClick = {
+                                        if (!context.packageManager.canRequestPackageInstalls()) {
+                                            context.startActivity(manager.unknownSourcesSettingsIntent())
+                                        } else {
+                                            manager.installDownloadedUpdateWithPackageInstaller()
+                                        }
+                                    },
+                                )
+                            } else {
+                                ClickablePreference(
+                                    label = stringResource(R.string.software_update_downgrade),
+                                    subtitle = "${release.versionName} • Build ${release.versionCode}",
+                                    onClick = { manager.downloadUpdate(release) },
+                                )
+                            }
+                        }
                 }
             }
-        }
-
-        PreferenceGroup {
-            ClickablePreference(
-                label = stringResource(R.string.software_update_website),
-                subtitle = WEBSITE_URL,
-                onClick = {
-                    try {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(WEBSITE_URL)))
-                    } catch (exception: Exception) {
-                        Log.e(TAG, "Could not open the launcher website", exception)
-                    }
-                },
-            )
-        }
-    }
+        },
+    )
 }

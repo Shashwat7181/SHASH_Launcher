@@ -1201,6 +1201,11 @@
     <string name="software_update_version_history">Version history &amp; downgrade</string>
     <string name="software_update_downgrade">Downgrade to this build</string>
     <string name="software_update_installed">Already installed</string>
+    <string name="software_update_tab">Software Update</string>
+    <string name="software_update_downgrade_tab">Downgrade</string>
+    <string name="software_update_signature_mismatch">Package conflict: this APK is signed with a different key. Use an APK signed with the currently installed launcher key.</string>
+    <string name="software_update_package_conflict">Package conflict: the APK cannot replace or downgrade the currently installed launcher.</string>
+    <string name="software_update_install_failed">The APK could not be installed.</string>
     <string name="admin_control_sync">Admin Control &amp; Sync</string>
     <string name="admin_sync_now">Sync Now</string>
     <string name="admin_syncing">Syncing admin configuration…</string>

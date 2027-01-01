@@ -24,6 +24,8 @@ package app.lawnchair.update
 import android.app.AlarmManager
 import android.app.DownloadManager
 import android.app.PendingIntent
+import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
@@ -34,7 +36,6 @@ import android.os.Environment
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
-import androidx.core.content.FileProvider
 import androidx.core.content.getSystemService
 import com.android.launcher3.BuildConfig
 import java.io.ByteArrayOutputStream
@@ -42,6 +43,7 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -257,21 +259,100 @@ class SoftwareUpdateManager private constructor(context: Context) {
         }
     }
 
-    fun installDownloadedUpdate(): Intent {
-        if (!apkFile.isFile) throw IOException("The update APK has not finished downloading")
-        val uri = FileProvider.getUriForFile(
-            appContext,
-            "${appContext.packageName}.fileprovider",
-            apkFile,
+    fun installDownloadedUpdateWithPackageInstaller(): Boolean {
+        if (!apkFile.isFile) {
+            mutableState.value = mutableState.value.copy(
+                message = appContext.getString(com.android.launcher3.R.string.software_update_download_failed),
+            )
+            return false
+        }
+
+        if (!hasMatchingSigningCertificate()) {
+            mutableState.value = mutableState.value.copy(
+                message = appContext.getString(com.android.launcher3.R.string.software_update_signature_mismatch),
+            )
+            return false
+        }
+
+        var sessionId: Int? = null
+        val packageInstaller = appContext.packageManager.packageInstaller
+        return try {
+            val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+                appPackageName = appContext.packageName
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                    setAllowDowngrade(true)
+                }
+            }
+            sessionId = packageInstaller.createSession(params)
+            val session = packageInstaller.openSession(sessionId)
+            try {
+                session.openWrite("ShashwatLauncher.apk", 0, apkFile.length()).use { output ->
+                    apkFile.inputStream().use { input ->
+                        input.copyTo(output)
+                    }
+                    session.fsync(output)
+                }
+                val statusIntent = Intent(appContext, UpdateCheckReceiver::class.java).apply {
+                    action = ACTION_UPDATE_INSTALL_STATUS
+                }
+                val statusPendingIntent = PendingIntent.getBroadcast(
+                    appContext,
+                    UPDATE_INSTALL_REQUEST_CODE,
+                    statusIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+                )
+                session.commit(statusPendingIntent.intentSender)
+                true
+            } finally {
+                session.close()
+            }
+        } catch (exception: Exception) {
+            sessionId?.let { runCatching { packageInstaller.abandonSession(it) } }
+            Log.e(TAG, "Could not start the package installer session", exception)
+            mutableState.value = mutableState.value.copy(
+                message = appContext.getString(com.android.launcher3.R.string.software_update_package_conflict),
+            )
+            false
+        }
+    }
+
+    private fun hasMatchingSigningCertificate(): Boolean {
+        val packageName = appContext.packageName
+        val archiveInfo = appContext.packageManager.getPackageArchiveInfo(
+            apkFile.absolutePath,
+            PackageManager.GET_SIGNING_CERTIFICATES,
+        ) ?: return false
+
+        val installedInfo = appContext.packageManager.getPackageInfo(
+            packageName,
+            PackageManager.GET_SIGNING_CERTIFICATES,
         )
-        return Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, APK_MIME_TYPE)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        val archiveSignatures = signingCertificateDigests(archiveInfo)
+        val installedSignatures = signingCertificateDigests(installedInfo)
+        return archiveSignatures.isNotEmpty() &&
+            installedSignatures.isNotEmpty() &&
+            archiveSignatures == installedSignatures
+    }
+
+    private fun signingCertificateDigests(packageInfo: android.content.pm.PackageInfo): Set<String> {
+        val certificates = packageInfo.signingInfo?.apkContentsSigners?.map { it.toByteArray() }
+            ?: packageInfo.signatures?.map { it.toByteArray() }
+            ?: emptyList()
+        val digest = MessageDigest.getInstance("SHA-256")
+        return certificates.map {
+            digest.digest(it).joinToString("") { byte ->
+                (byte.toInt() and 0xff).toString(16).padStart(2, '0')
+            }
+        }.toSet()
     }
 
     fun unknownSourcesSettingsIntent(): Intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${appContext.packageName}"))
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    fun updateInstallMessage(message: String) {
+        mutableState.value = mutableState.value.copy(message = message)
+    }
 
     private suspend fun monitorDownload(downloadId: Long) {
         while (true) {
@@ -468,6 +549,7 @@ class SoftwareUpdateManager private constructor(context: Context) {
         private const val KEY_LAST_UPDATE_CHECK = "last_update_check"
         private const val APK_FILE_NAME = "shashwat-launcher-update.apk"
         private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
+        const val ACTION_UPDATE_INSTALL_STATUS = "app.lawnchair.update.INSTALL_STATUS"
         private const val INVALID_DOWNLOAD_ID = -1L
         private const val INVALID_VERSION_CODE = -1L
         private const val NETWORK_TIMEOUT_MS = 5_000
@@ -475,6 +557,7 @@ class SoftwareUpdateManager private constructor(context: Context) {
         private const val AUTOMATIC_RETRY_INTERVAL_MS = 4L * 60L * 60L * 1_000L
         private const val AUTOMATIC_CHECK_WINDOW_MS = 60L * 60L * 1_000L
         private const val UPDATE_CHECK_REQUEST_CODE = 7181
+        private const val UPDATE_INSTALL_REQUEST_CODE = 7182
         private const val MAX_VERSION_JSON_BYTES = 128 * 1024
         private const val MAX_VERSION_NAME_LENGTH = 100
         private const val MAX_CHANGELOG_LENGTH = 8_000
