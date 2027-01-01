@@ -57,6 +57,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import rikka.shizuku.Shizuku
 
 data class LauncherUpdate(
     val versionCode: Long,
@@ -262,7 +263,31 @@ class SoftwareUpdateManager private constructor(context: Context) {
         }
     }
 
-    fun installDownloadedUpdateWithPackageInstaller(): Job = scope.launch {
+    fun hasShizukuInstallPermission(): Boolean = try {
+        Shizuku.pingBinder() &&
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+    } catch (_: Throwable) {
+        false
+    }
+
+    fun requestShizukuInstallPermission() {
+        if (!try { Shizuku.pingBinder() && !Shizuku.isPreV11 } catch (_: Throwable) { false }) {
+            mutableState.value = mutableState.value.copy(
+                message = appContext.getString(com.android.launcher3.R.string.software_update_shizuku_required),
+            )
+            return
+        }
+        try {
+            Shizuku.requestPermission(SHIZUKU_INSTALL_PERMISSION_REQUEST)
+        } catch (exception: Throwable) {
+            Log.w(TAG, "Could not request Shizuku install permission", exception)
+            mutableState.value = mutableState.value.copy(
+                message = appContext.getString(com.android.launcher3.R.string.software_update_shizuku_required),
+            )
+        }
+    }
+
+    fun installDownloadedUpdate(): Job = scope.launch {
         if (!apkFile.isFile) {
             mutableState.value = mutableState.value.copy(
                 isInstalling = false,
@@ -279,13 +304,66 @@ class SoftwareUpdateManager private constructor(context: Context) {
             return@launch
         }
 
-        var sessionId: Int? = null
-        val packageInstaller = appContext.packageManager.packageInstaller
+        val shizukuAvailable = try {
+            Shizuku.pingBinder() && !Shizuku.isPreV11()
+        } catch (_: Throwable) {
+            false
+        }
+        if (shizukuAvailable && !hasShizukuInstallPermission()) {
+            requestShizukuInstallPermission()
+            return@launch
+        }
+
         mutableState.value = mutableState.value.copy(
             isInstalling = true,
             installComplete = false,
             message = null,
         )
+
+        if (hasShizukuInstallPermission()) {
+            installWithShizuku()
+        } else {
+            installWithAndroidPackageInstaller()
+        }
+    }
+
+    private fun installWithShizuku() {
+        val escapedPath = apkFile.absolutePath.replace("'", "'\\''")
+        val command = "cp '$escapedPath' /data/local/tmp/shashwat-launcher-update.apk || exit $?; " +
+            "pm install -r -d --user 0 /data/local/tmp/shashwat-launcher-update.apk; " +
+            "status=$?; rm -f /data/local/tmp/shashwat-launcher-update.apk; exit $status"
+        try {
+            val process = Shizuku.newProcess(
+                arrayOf("/system/bin/sh", "-c", command),
+                null,
+                null,
+            )
+            val exitCode = process.waitFor()
+            process.inputStream.close()
+            process.errorStream.close()
+            process.outputStream.close()
+            if (exitCode == 0) {
+                updateInstallComplete()
+            } else {
+                mutableState.value = mutableState.value.copy(
+                    isInstalling = false,
+                    installComplete = false,
+                    message = appContext.getString(com.android.launcher3.R.string.software_update_package_conflict),
+                )
+            }
+        } catch (exception: Throwable) {
+            Log.e(TAG, "Could not install with Shizuku", exception)
+            mutableState.value = mutableState.value.copy(
+                isInstalling = false,
+                installComplete = false,
+                message = appContext.getString(com.android.launcher3.R.string.software_update_install_failed),
+            )
+        }
+    }
+
+    private fun installWithAndroidPackageInstaller() {
+        var sessionId: Int? = null
+        val packageInstaller = appContext.packageManager.packageInstaller
         try {
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
                 appPackageName = appContext.packageName
@@ -376,6 +454,7 @@ class SoftwareUpdateManager private constructor(context: Context) {
     }
 
     fun updateInstallComplete() {
+        deleteCachedUpdate()
         mutableState.value = mutableState.value.copy(
             isInstalling = false,
             installComplete = true,
@@ -589,6 +668,7 @@ class SoftwareUpdateManager private constructor(context: Context) {
         private const val AUTOMATIC_CHECK_WINDOW_MS = 60L * 60L * 1_000L
         private const val UPDATE_CHECK_REQUEST_CODE = 7181
         private const val UPDATE_INSTALL_REQUEST_CODE = 7182
+        private const val SHIZUKU_INSTALL_PERMISSION_REQUEST = 7183
         private const val MAX_VERSION_JSON_BYTES = 128 * 1024
         private const val MAX_VERSION_NAME_LENGTH = 100
         private const val MAX_CHANGELOG_LENGTH = 8_000

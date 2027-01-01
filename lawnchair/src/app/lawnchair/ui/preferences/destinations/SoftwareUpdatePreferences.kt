@@ -173,13 +173,7 @@ fun SoftwareUpdatePreferences(
                         state.downloadComplete && state.downloadedVersionCode == update.versionCode -> {
                             ClickablePreference(
                                 label = stringResource(R.string.software_update_install),
-                                onClick = {
-                                    if (!context.packageManager.canRequestPackageInstalls()) {
-                                        context.startActivity(manager.unknownSourcesSettingsIntent())
-                                    } else {
-                                        manager.installDownloadedUpdateWithPackageInstaller()
-                                    }
-                                },
+                                onClick = { manager.installDownloadedUpdate() },
                             )
                         }
 
@@ -246,13 +240,7 @@ fun SoftwareUpdatePreferences(
                                 ClickablePreference(
                                     label = stringResource(R.string.software_update_install),
                                     subtitle = "$badges • Build ${release.versionCode}",
-                                    onClick = {
-                                        if (!context.packageManager.canRequestPackageInstalls()) {
-                                            context.startActivity(manager.unknownSourcesSettingsIntent())
-                                        } else {
-                                            manager.installDownloadedUpdateWithPackageInstaller()
-                                        }
-                                    },
+                                    onClick = { manager.installDownloadedUpdate() },
                                 )
                             } else {
                                 ClickablePreference(
