@@ -532,7 +532,7 @@ class SoftwareUpdateManager private constructor(context: Context) {
     }
 
     private fun fetchReleases(): List<LauncherUpdate> {
-        val connection = URL("$GITHUB_RELEASES_URL?per_page=30&t=${System.currentTimeMillis()}")
+        val connection = URL("$GITHUB_RELEASES_URL?per_page=10&t=${System.currentTimeMillis()}")
             .openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = NETWORK_TIMEOUT_MS
@@ -676,7 +676,7 @@ class SoftwareUpdateManager private constructor(context: Context) {
         private const val UPDATE_CHECK_REQUEST_CODE = 7181
         private const val UPDATE_INSTALL_REQUEST_CODE = 7182
         private const val SHIZUKU_INSTALL_PERMISSION_REQUEST = 7183
-        private const val MAX_VERSION_JSON_BYTES = 2 * 1024 * 1024
+        private const val MAX_VERSION_JSON_BYTES = 512 * 1024
         private const val MAX_VERSION_NAME_LENGTH = 100
         private const val MAX_CHANGELOG_LENGTH = 8_000
         private const val DOWNLOAD_POLL_INTERVAL_MS = 500L

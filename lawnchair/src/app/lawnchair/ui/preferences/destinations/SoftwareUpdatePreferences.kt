@@ -231,17 +231,26 @@ fun SoftwareUpdatePreferences(
         },
         secondPageLabel = stringResource(R.string.software_update_downgrade_tab),
         secondPageContent = {
-            if (state.releases.isEmpty()) {
+            val previousRelease = state.releases
+                .filter { it.versionCode < state.currentVersionCode }
+                .maxByOrNull { it.versionCode }
+            if (previousRelease == null) {
                 PreferenceGroup {
                     PreferenceTemplate(
-                        title = { Text(stringResource(R.string.software_update_not_checked)) },
+                        title = {
+                            Text(
+                                if (state.releases.isEmpty()) {
+                                    stringResource(R.string.software_update_not_checked)
+                                } else {
+                                    stringResource(R.string.software_update_no_previous_build)
+                                },
+                            )
+                        },
                     )
                 }
             } else {
                 PreferenceGroup(heading = stringResource(R.string.software_update_version_history)) {
-                    state.releases
-                        .filter { it.versionCode <= state.currentVersionCode }
-                        .forEach { release ->
+                    listOf(previousRelease).forEach { release ->
                             val badges = buildList {
                                 if (release.isLatest) add("Latest")
                                 if (release.channel == "stable") add("Stable")
