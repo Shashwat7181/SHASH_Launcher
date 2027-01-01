@@ -340,11 +340,19 @@ class SoftwareUpdateManager private constructor(context: Context) {
             "pm install -r -d --user 0 /data/local/tmp/shashwat-launcher-update.apk; " +
             "status=\$?; rm -f /data/local/tmp/shashwat-launcher-update.apk; exit \$status"
         try {
-            val process = Shizuku.newProcess(
+            val newProcess = Shizuku::class.java.getDeclaredMethod(
+                "newProcess",
+                Array<String>::class.java,
+                Array<String>::class.java,
+                String::class.java,
+            )
+            newProcess.isAccessible = true
+            val process = newProcess.invoke(
+                null,
                 arrayOf("/system/bin/sh", "-c", command),
                 null,
                 null,
-            )
+            ) as Process
             val exitCode = process.waitFor()
             process.inputStream.close()
             process.errorStream.close()
