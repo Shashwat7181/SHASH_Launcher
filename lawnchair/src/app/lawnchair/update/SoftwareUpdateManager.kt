@@ -336,9 +336,9 @@ class SoftwareUpdateManager private constructor(context: Context) {
 
     private fun installWithShizuku() {
         val escapedPath = apkFile.absolutePath.replace("'", "'\\''")
-        val command = "cp '$escapedPath' /data/local/tmp/shashwat-launcher-update.apk || exit $?; " +
+        val command = "cp '$escapedPath' /data/local/tmp/shashwat-launcher-update.apk || exit \$?; " +
             "pm install -r -d --user 0 /data/local/tmp/shashwat-launcher-update.apk; " +
-            "status=$?; rm -f /data/local/tmp/shashwat-launcher-update.apk; exit $status"
+            "status=\$?; rm -f /data/local/tmp/shashwat-launcher-update.apk; exit \$status"
         try {
             val process = Shizuku.newProcess(
                 arrayOf("/system/bin/sh", "-c", command),
