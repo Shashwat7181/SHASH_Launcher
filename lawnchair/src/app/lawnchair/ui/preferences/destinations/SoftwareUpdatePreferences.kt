@@ -170,6 +170,49 @@ fun SoftwareUpdatePreferences(
                             }
                         }
 
+                        state.update?.takeIf { it.versionCode == state.currentVersionCode }?.let { update ->
+                            PreferenceGroup(heading = stringResource(R.string.software_update_changelog)) {
+                                PreferenceTemplate(
+                                    title = { Text("${update.versionName} • Build ${update.versionCode}") },
+                                    description = { Text(update.changelog.ifBlank { stringResource(R.string.software_update_installed) }) },
+                                )
+                                when {
+                                    state.isDownloading -> {
+                                        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                                            LinearProgressIndicator(
+                                                progress = { (state.downloadProgress ?: 0) / 100f },
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.software_update_progress, state.downloadProgress ?: 0),
+                                                modifier = Modifier.padding(top = 8.dp),
+                                            )
+                                        }
+                                    }
+
+                                    state.downloadComplete && state.downloadedVersionCode == update.versionCode -> {
+                                        ClickablePreference(
+                                            label = stringResource(R.string.software_update_install),
+                                            onClick = { manager.installDownloadedUpdate() },
+                                        )
+                                    }
+
+                                    update.apkUrl.isNotBlank() -> {
+                                        ClickablePreference(
+                                            label = stringResource(R.string.software_update_reinstall),
+                                            onClick = { manager.downloadUpdate(update) },
+                                        )
+                                    }
+
+                                    else -> {
+                                        PreferenceTemplate(
+                                            title = { Text(stringResource(R.string.software_update_download_unavailable)) },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         state.downloadComplete && state.downloadedVersionCode == update.versionCode -> {
                             ClickablePreference(
                                 label = stringResource(R.string.software_update_install),
@@ -230,10 +273,21 @@ fun SoftwareUpdatePreferences(
                             }.joinToString(" • ")
 
                             if (release.versionCode == state.currentVersionCode) {
-                                PreferenceTemplate(
-                                    title = { Text(release.versionName) },
-                                    description = { Text("$badges • Build ${release.versionCode}") },
-                                )
+                                if (state.downloadComplete &&
+                                    state.downloadedVersionCode == release.versionCode
+                                ) {
+                                    ClickablePreference(
+                                        label = stringResource(R.string.software_update_install),
+                                        subtitle = "$badges • Build ${release.versionCode}",
+                                        onClick = { manager.installDownloadedUpdate() },
+                                    )
+                                } else {
+                                    ClickablePreference(
+                                        label = stringResource(R.string.software_update_reinstall),
+                                        subtitle = "$badges • Build ${release.versionCode}",
+                                        onClick = { manager.downloadUpdate(release) },
+                                    )
+                                }
                             } else if (state.downloadComplete &&
                                 state.downloadedVersionCode == release.versionCode
                             ) {

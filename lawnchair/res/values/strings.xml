@@ -1209,6 +1209,7 @@
     <string name="software_update_installing">Installing update…</string>
     <string name="software_update_install_complete">Update installed. Shashwat Launcher is ready.</string>
     <string name="software_update_shizuku_required">Silent install is unavailable. Install Shizuku and grant it permission, or allow Android package installation.</string>
+    <string name="software_update_reinstall">Reinstall this build</string>
     <string name="admin_control_sync">Admin Control &amp; Sync</string>
     <string name="admin_sync_now">Sync Now</string>
     <string name="admin_syncing">Syncing admin configuration…</string>

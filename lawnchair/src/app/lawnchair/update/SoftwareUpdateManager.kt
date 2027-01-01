@@ -111,13 +111,10 @@ class SoftwareUpdateManager private constructor(context: Context) {
             }
         }
         scope.launch {
-            cleanupInstalledUpdate()
             val savedId = preferences.getLong(KEY_DOWNLOAD_ID, INVALID_DOWNLOAD_ID)
             if (savedId != INVALID_DOWNLOAD_ID) {
                 monitorDownload(savedId)
-            } else if (apkFile.isFile &&
-                preferences.getLong(KEY_DOWNLOAD_VERSION_CODE, INVALID_VERSION_CODE) != installedVersionCode()
-            ) {
+            } else if (apkFile.isFile) {
                 mutableState.value = mutableState.value.copy(
                     downloadProgress = 100,
                     downloadComplete = true,
@@ -145,9 +142,6 @@ class SoftwareUpdateManager private constructor(context: Context) {
                 ?: throw IOException("No published launcher releases were found")
             preferences.edit().putLong(KEY_LAST_UPDATE_CHECK, System.currentTimeMillis()).apply()
             scheduleNextCheck()
-            if (update.versionCode <= installedVersionCode()) {
-                deleteCachedUpdate()
-            }
             mutableState.value = mutableState.value.copy(
                 currentVersionCode = installedVersionCode(),
                 update = update,
@@ -538,7 +532,7 @@ class SoftwareUpdateManager private constructor(context: Context) {
     }
 
     private fun fetchReleases(): List<LauncherUpdate> {
-        val connection = URL("$GITHUB_RELEASES_URL?per_page=100&t=${System.currentTimeMillis()}")
+        val connection = URL("$GITHUB_RELEASES_URL?per_page=30&t=${System.currentTimeMillis()}")
             .openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = NETWORK_TIMEOUT_MS
@@ -621,13 +615,6 @@ class SoftwareUpdateManager private constructor(context: Context) {
         )
     }
 
-    private fun cleanupInstalledUpdate() {
-        val downloadedVersionCode = preferences.getLong(KEY_DOWNLOAD_VERSION_CODE, INVALID_VERSION_CODE)
-        if (downloadedVersionCode == installedVersionCode()) {
-            deleteCachedUpdate()
-        }
-    }
-
     private fun deleteCachedUpdate() {
         val downloadId = preferences.getLong(KEY_DOWNLOAD_ID, INVALID_DOWNLOAD_ID)
         if (downloadId != INVALID_DOWNLOAD_ID) downloadManager.remove(downloadId)
@@ -689,7 +676,7 @@ class SoftwareUpdateManager private constructor(context: Context) {
         private const val UPDATE_CHECK_REQUEST_CODE = 7181
         private const val UPDATE_INSTALL_REQUEST_CODE = 7182
         private const val SHIZUKU_INSTALL_PERMISSION_REQUEST = 7183
-        private const val MAX_VERSION_JSON_BYTES = 128 * 1024
+        private const val MAX_VERSION_JSON_BYTES = 2 * 1024 * 1024
         private const val MAX_VERSION_NAME_LENGTH = 100
         private const val MAX_CHANGELOG_LENGTH = 8_000
         private const val DOWNLOAD_POLL_INTERVAL_MS = 500L
