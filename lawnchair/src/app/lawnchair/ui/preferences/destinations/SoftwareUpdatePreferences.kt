@@ -37,7 +37,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.lawnchair.ui.ModalBottomSheetContent
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
+import app.lawnchair.ui.util.LocalBottomSheetHandler
 import app.lawnchair.ui.preferences.components.controls.ClickablePreference
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import app.lawnchair.ui.preferences.components.layout.PreferenceTemplate
@@ -56,6 +58,51 @@ fun SoftwareUpdatePreferences(
     val context = LocalContext.current
     val manager = SoftwareUpdateManager.getInstance(context)
     val state by manager.state.collectAsStateWithLifecycle()
+    val bottomSheetHandler = LocalBottomSheetHandler.current
+
+    LaunchedEffect(state.isDownloading, state.isInstalling, state.downloadProgress) {
+        when {
+            state.isDownloading -> {
+                bottomSheetHandler.show {
+                    ModalBottomSheetContent(
+                        title = { Text(stringResource(R.string.software_update_download_title)) },
+                        buttons = {},
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp),
+                        ) {
+                            LinearProgressIndicator(
+                                progress = { (state.downloadProgress ?: 0) / 100f },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.software_update_progress,
+                                    state.downloadProgress ?: 0,
+                                ),
+                                modifier = Modifier.padding(top = 8.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            state.isInstalling -> {
+                bottomSheetHandler.show {
+                    ModalBottomSheetContent(
+                        title = { Text(stringResource(R.string.software_update_installing)) },
+                        buttons = {},
+                    ) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                    }
+                }
+            }
+
+            else -> bottomSheetHandler.hide()
+        }
+    }
 
     LaunchedEffect(manager) {
         manager.checkForUpdates()

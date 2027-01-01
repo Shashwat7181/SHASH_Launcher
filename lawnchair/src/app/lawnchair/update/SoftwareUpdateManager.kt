@@ -33,6 +33,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Environment
+import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
@@ -75,6 +76,8 @@ data class SoftwareUpdateState(
     val downloadProgress: Int? = null,
     val downloadComplete: Boolean = false,
     val downloadedVersionCode: Long? = null,
+    val isInstalling: Boolean = false,
+    val installComplete: Boolean = false,
     val message: String? = null,
 )
 
@@ -259,24 +262,31 @@ class SoftwareUpdateManager private constructor(context: Context) {
         }
     }
 
-    fun installDownloadedUpdateWithPackageInstaller(): Boolean {
+    fun installDownloadedUpdateWithPackageInstaller(): Job = scope.launch {
         if (!apkFile.isFile) {
             mutableState.value = mutableState.value.copy(
+                isInstalling = false,
                 message = appContext.getString(com.android.launcher3.R.string.software_update_download_failed),
             )
-            return false
+            return@launch
         }
 
         if (!hasMatchingSigningCertificate()) {
             mutableState.value = mutableState.value.copy(
+                isInstalling = false,
                 message = appContext.getString(com.android.launcher3.R.string.software_update_signature_mismatch),
             )
-            return false
+            return@launch
         }
 
         var sessionId: Int? = null
         val packageInstaller = appContext.packageManager.packageInstaller
-        return try {
+        mutableState.value = mutableState.value.copy(
+            isInstalling = true,
+            installComplete = false,
+            message = null,
+        )
+        try {
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
                 appPackageName = appContext.packageName
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
@@ -302,7 +312,6 @@ class SoftwareUpdateManager private constructor(context: Context) {
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
                 )
                 session.commit(statusPendingIntent.intentSender)
-                true
             } finally {
                 session.close()
             }
@@ -310,35 +319,43 @@ class SoftwareUpdateManager private constructor(context: Context) {
             sessionId?.let { runCatching { packageInstaller.abandonSession(it) } }
             Log.e(TAG, "Could not start the package installer session", exception)
             mutableState.value = mutableState.value.copy(
+                isInstalling = false,
+                installComplete = false,
                 message = appContext.getString(com.android.launcher3.R.string.software_update_package_conflict),
             )
-            false
         }
     }
 
     private fun hasMatchingSigningCertificate(): Boolean {
-        val packageName = appContext.packageName
-        val archiveInfo = appContext.packageManager.getPackageArchiveInfo(
-            apkFile.absolutePath,
-            PackageManager.GET_SIGNING_CERTIFICATES,
-        ) ?: return false
+        return try {
+            val packageName = appContext.packageName
+            val archiveInfo = appContext.packageManager.getPackageArchiveInfo(
+                apkFile.absolutePath,
+                PackageManager.GET_SIGNING_CERTIFICATES,
+            ) ?: return false
 
-        val installedInfo = appContext.packageManager.getPackageInfo(
-            packageName,
-            PackageManager.GET_SIGNING_CERTIFICATES,
-        )
+            val installedInfo = appContext.packageManager.getPackageInfo(
+                packageName,
+                PackageManager.GET_SIGNING_CERTIFICATES,
+            )
 
-        val archiveSignatures = signingCertificateDigests(archiveInfo)
-        val installedSignatures = signingCertificateDigests(installedInfo)
-        return archiveSignatures.isNotEmpty() &&
-            installedSignatures.isNotEmpty() &&
-            archiveSignatures == installedSignatures
+            val archiveSignatures = signingCertificateDigests(archiveInfo)
+            val installedSignatures = signingCertificateDigests(installedInfo)
+            archiveSignatures.isNotEmpty() &&
+                installedSignatures.isNotEmpty() &&
+                archiveSignatures == installedSignatures
+        } catch (exception: Exception) {
+            Log.w(TAG, "Could not verify APK signing certificates", exception)
+            false
+        }
     }
 
     private fun signingCertificateDigests(packageInfo: android.content.pm.PackageInfo): Set<String> {
-        val certificates = packageInfo.signingInfo?.apkContentsSigners?.map { it.toByteArray() }
-            ?: packageInfo.signatures?.map { it.toByteArray() }
-            ?: emptyList()
+        val certificates = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            packageInfo.signingInfo?.apkContentsSigners?.map { it.toByteArray() }
+        } else {
+            packageInfo.signatures?.map { it.toByteArray() }
+        }.orEmpty()
         val digest = MessageDigest.getInstance("SHA-256")
         return certificates.map {
             digest.digest(it).joinToString("") { byte ->
@@ -351,7 +368,21 @@ class SoftwareUpdateManager private constructor(context: Context) {
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     fun updateInstallMessage(message: String) {
-        mutableState.value = mutableState.value.copy(message = message)
+        mutableState.value = mutableState.value.copy(
+            isInstalling = false,
+            installComplete = false,
+            message = message,
+        )
+    }
+
+    fun updateInstallComplete() {
+        mutableState.value = mutableState.value.copy(
+            isInstalling = false,
+            installComplete = true,
+            downloadComplete = false,
+            downloadedVersionCode = null,
+            message = appContext.getString(com.android.launcher3.R.string.software_update_install_complete),
+        )
     }
 
     private suspend fun monitorDownload(downloadId: Long) {

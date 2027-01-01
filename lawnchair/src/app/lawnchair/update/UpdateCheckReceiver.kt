@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.os.Build
+import android.net.Uri
+import app.lawnchair.ui.preferences.PreferenceActivity
 
 class UpdateCheckReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -31,6 +33,19 @@ class UpdateCheckReceiver : BroadcastReceiver() {
             }
             if (message != null) {
                 manager.updateInstallMessage(message)
+            }
+            if (status == PackageInstaller.STATUS_SUCCESS) {
+                manager.updateInstallComplete()
+                val launchIntent = Intent(context, PreferenceActivity::class.java).apply {
+                    action = Intent.ACTION_VIEW
+                    data = Uri.parse("lawnchair://settings/software-update")
+                    addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                    )
+                }
+                context.startActivity(launchIntent)
             }
             return
         }
