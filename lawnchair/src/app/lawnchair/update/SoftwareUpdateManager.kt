@@ -278,7 +278,7 @@ class SoftwareUpdateManager private constructor(context: Context) {
     }
 
     fun requestShizukuInstallPermission() {
-        if (!try { Shizuku.pingBinder() && !Shizuku.isPreV11 } catch (_: Throwable) { false }) {
+        if (!try { Shizuku.pingBinder() && !Shizuku.isPreV11() } catch (_: Throwable) { false }) {
             mutableState.value = mutableState.value.copy(
                 message = appContext.getString(com.android.launcher3.R.string.software_update_shizuku_required),
             )
