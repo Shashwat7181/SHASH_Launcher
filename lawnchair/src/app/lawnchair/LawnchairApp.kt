@@ -49,6 +49,7 @@ import androidx.core.content.FileProvider
 import androidx.profileinstaller.ProfileInstaller
 import app.lawnchair.backup.LawnchairBackup
 import app.lawnchair.admin.RemoteAdminManager
+import app.lawnchair.admin.LauncherConnection
 import app.lawnchair.flowerpot.Flowerpot
 import app.lawnchair.ui.ModalBottomSheetContent
 import app.lawnchair.ui.preferences.destinations.openAppInfo
@@ -85,6 +86,7 @@ class LawnchairApp : LauncherApplication() {
         if (isMainProcess) {
             RemoteAdminManager.getInstance(this).refresh()
             SoftwareUpdateManager.getInstance(this)
+            LauncherConnection.reportConnection(this)
         }
         instance = this
         QuickStepContract.sRecentsDisabled = !recentsEnabled
