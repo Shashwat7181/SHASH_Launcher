@@ -62,6 +62,8 @@ data class RemoteAdminState(
     val minimumAndroidSdk: Int? = null,
     val targetVersionCode: Long? = null,
     val targetInstallHashes: Set<String> = emptySet(),
+    val privacyPolicyUrl: String = "",
+    val privacyPolicyVersion: String = "",
     val scheduledActivationAt: String = "",
     val configVersion: Long = 1L,
     val maintenancePinOverride: Boolean = false,
@@ -130,12 +132,15 @@ class RemoteAdminManager private constructor(context: Context) {
                     .putInt(KEY_MINIMUM_ANDROID_SDK, updated.minimumAndroidSdk ?: -1)
                     .putLong(KEY_TARGET_VERSION_CODE, updated.targetVersionCode ?: -1L)
                     .putString(KEY_TARGET_INSTALL_HASHES, updated.targetInstallHashes.sorted().joinToString(","))
+                    .putString(KEY_PRIVACY_POLICY_URL, updated.privacyPolicyUrl)
+                    .putString(KEY_PRIVACY_POLICY_VERSION, updated.privacyPolicyVersion)
                     .putString(KEY_SCHEDULED_ACTIVATION_AT, updated.scheduledActivationAt)
                     .putLong(KEY_CONFIG_VERSION, updated.configVersion)
                     .putBoolean(KEY_MAINTENANCE_PIN_OVERRIDE, false)
                     .putLong(KEY_LAST_SYNCED_AT, updated.lastSyncedAt)
                     .apply()
                 mutableState.value = updated
+                LauncherConnection.reportConnection(appContext)
             } catch (exception: Exception) {
                 Log.w(TAG, "Supabase admin configuration sync failed; retaining cached settings", exception)
                 mutableState.value = mutableState.value.copy(
@@ -198,6 +203,8 @@ class RemoteAdminManager private constructor(context: Context) {
                 .split(',')
                 .filter(String::isNotBlank)
                 .toSet(),
+            privacyPolicyUrl = preferences.getString(KEY_PRIVACY_POLICY_URL, "").orEmpty(),
+            privacyPolicyVersion = preferences.getString(KEY_PRIVACY_POLICY_VERSION, "").orEmpty(),
             scheduledActivationAt = preferences.getString(KEY_SCHEDULED_ACTIVATION_AT, "").orEmpty(),
             configVersion = preferences.getLong(KEY_CONFIG_VERSION, 1L),
             maintenancePinOverride = preferences.getBoolean(KEY_MAINTENANCE_PIN_OVERRIDE, false),
@@ -211,7 +218,8 @@ class RemoteAdminManager private constructor(context: Context) {
             "?select=id,admin_notice,force_wallpaper_url,maintenance_lock,maintenance_pin_hash," +
             "minimum_version_code,stable_version_code,beta_enabled,announcement," +
             "emergency_kill_switch,rollout_percentage,target_channel,minimum_android_sdk," +
-            "target_version_code,target_install_hashes,scheduled_activation_at,config_version&id=eq.launcher&limit=1"
+            "target_version_code,target_install_hashes,privacy_policy_url,privacy_policy_version," +
+            "scheduled_activation_at,config_version&id=eq.launcher&limit=1"
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = NETWORK_TIMEOUT_MS
@@ -252,6 +260,8 @@ class RemoteAdminManager private constructor(context: Context) {
                     ?.takeIf { it != JSONObject.NULL }?.toString()?.toLongOrNull(),
                 targetInstallHashes = json.optJSONArray("target_install_hashes")
                     .toStringSet(),
+                privacyPolicyUrl = json.optString("privacy_policy_url").trim(),
+                privacyPolicyVersion = json.optString("privacy_policy_version").trim(),
                 scheduledActivationAt = json.optString("scheduled_activation_at").trim(),
                 configVersion = json.optLong("config_version", 1L),
             )
@@ -379,6 +389,8 @@ class RemoteAdminManager private constructor(context: Context) {
         private const val KEY_MINIMUM_ANDROID_SDK = "minimum_android_sdk"
         private const val KEY_TARGET_VERSION_CODE = "target_version_code"
         private const val KEY_TARGET_INSTALL_HASHES = "target_install_hashes"
+        private const val KEY_PRIVACY_POLICY_URL = "privacy_policy_url"
+        private const val KEY_PRIVACY_POLICY_VERSION = "privacy_policy_version"
         private const val KEY_SCHEDULED_ACTIVATION_AT = "scheduled_activation_at"
         private const val KEY_CONFIG_VERSION = "config_version"
         private const val KEY_LAST_SYNCED_AT = "last_synced_at"

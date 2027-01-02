@@ -1225,6 +1225,17 @@
     <string name="admin_syncing">Syncing admin configuration…</string>
     <string name="admin_last_synced">Last synced: %1$s · config v%2$d</string>
     <string name="admin_never_synced">Never</string>
+    <string name="admin_privacy_title">Privacy &amp; diagnostics</string>
+    <string name="admin_privacy_share_label">Share optional device diagnostics</string>
+    <string name="admin_privacy_policy_missing">Diagnostics stay off until the admin publishes a privacy policy.</string>
+    <string name="admin_privacy_policy_link">Read privacy policy</string>
+    <string name="admin_privacy_consent_title">Allow optional diagnostics?</string>
+    <string name="admin_privacy_consent_message">If enabled, a random installation ID, launcher version, Android SDK level and first/last-seen times are stored by the launcher admin service for support and update targeting. Admins may store a one-way hash of the ID for selected-device updates. Your device model, name, location, contacts and files are not sent. This is optional; basic launcher features remain available if you decline. If releases are limited to selected installations, your device will not be eligible until diagnostics are enabled. Turning it off stops future uploads; use the linked policy to learn about retention and deletion requests.</string>
+    <string name="admin_privacy_allow">Allow diagnostics</string>
+    <string name="admin_privacy_decline">Not now</string>
+    <string name="admin_privacy_off_description">Off. No installation diagnostics are uploaded.</string>
+    <string name="admin_privacy_on_description">On. You can turn this off at any time.</string>
+    <string name="admin_privacy_open_failed">Could not open the privacy policy link.</string>
     <string name="admin_maintenance_message">Shashwat Launcher is temporarily unavailable.</string>
     <string name="admin_sync_check_unlock">Sync &amp; Check Unlock</string>
     <string name="admin_pin_override">Admin PIN Override</string>

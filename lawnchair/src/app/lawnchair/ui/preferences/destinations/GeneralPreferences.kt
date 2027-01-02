@@ -21,14 +21,25 @@
 
 package app.lawnchair.ui.preferences.destinations
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.lawnchair.admin.LauncherConnection
 import app.lawnchair.admin.RemoteAdminManager
 import app.lawnchair.preferences.PreferenceAdapter
 import app.lawnchair.preferences.getAdapter
@@ -73,6 +84,15 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
     val prefs2 = preferenceManager2()
     val adminManager = remember { RemoteAdminManager.getInstance(context) }
     val adminState by adminManager.state.collectAsStateWithLifecycle()
+    val policyUrl = adminState.privacyPolicyUrl
+    val policyVersion = adminState.privacyPolicyVersion
+    val privacyPolicyAvailable = LauncherConnection.isPrivacyPolicyAvailable(policyUrl, policyVersion)
+    var showTelemetryConsent by remember { mutableStateOf(false) }
+    var diagnosticsEnabled by remember(policyUrl, policyVersion) {
+        mutableStateOf(
+            LauncherConnection.hasTelemetryConsent(context, policyUrl, policyVersion),
+        )
+    }
     val iconPacks by LocalPreferenceInteractor.current.iconPacks.collectAsStateWithLifecycle()
     val themedIconsAdapter = prefs.themedIcons.getAdapter()
     val drawerThemedIconsAdapter = prefs.drawerThemedIcons.getAdapter()
@@ -90,6 +110,38 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
         .firstOrNull { it.value == iconShapeAdapter.state.value }
         ?.label?.invoke()
         ?: stringResource(id = R.string.custom)
+
+    if (showTelemetryConsent) {
+        AlertDialog(
+            onDismissRequest = { showTelemetryConsent = false },
+            title = { Text(stringResource(R.string.admin_privacy_consent_title)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.admin_privacy_consent_message))
+                    TextButton(onClick = { openPrivacyPolicy(context, policyUrl) }) {
+                        Text(stringResource(R.string.admin_privacy_policy_link))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        LauncherConnection.grantTelemetryConsent(context, policyUrl, policyVersion)
+                        diagnosticsEnabled = true
+                        showTelemetryConsent = false
+                        LauncherConnection.reportConnection(context)
+                    },
+                ) {
+                    Text(stringResource(R.string.admin_privacy_allow))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTelemetryConsent = false }) {
+                    Text(stringResource(R.string.admin_privacy_decline))
+                }
+            },
+        )
+    }
 
     PreferenceLayout(
         backArrowVisible = !LocalIsExpandedScreen.current,
@@ -126,6 +178,38 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
                 },
             )
         }
+        PreferenceGroup(heading = stringResource(R.string.admin_privacy_title)) {
+            SwitchPreference(
+                checked = diagnosticsEnabled,
+                onCheckedChange = { enabled ->
+                    if (enabled) {
+                        showTelemetryConsent = true
+                    } else {
+                        LauncherConnection.revokeTelemetryConsent(context)
+                        diagnosticsEnabled = false
+                    }
+                },
+                label = stringResource(R.string.admin_privacy_share_label),
+                description = stringResource(
+                    if (privacyPolicyAvailable) {
+                        if (diagnosticsEnabled) {
+                            R.string.admin_privacy_on_description
+                        } else {
+                            R.string.admin_privacy_off_description
+                        }
+                    } else {
+                        R.string.admin_privacy_policy_missing
+                    },
+                ),
+                enabled = privacyPolicyAvailable || diagnosticsEnabled,
+            )
+            if (privacyPolicyAvailable) {
+                ClickablePreference(
+                    label = stringResource(R.string.admin_privacy_policy_link),
+                    onClick = { openPrivacyPolicy(context, policyUrl) },
+                )
+            }
+        }
         ExpandAndShrink(visible = prefs2.enableFontSelection.asState().value) {
             PreferenceGroup(heading = stringResource(id = R.string.font_label)) {
                 FontPreference(
@@ -148,6 +232,14 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
                     fontPref = prefs.fontBodyMedium,
                     label = stringResource(R.string.fontBodyMedium),
                 )
+            }
+        }
+
+        private fun openPrivacyPolicy(context: Context, policyUrl: String) {
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(policyUrl)))
+            } catch (exception: ActivityNotFoundException) {
+                Toast.makeText(context, R.string.admin_privacy_open_failed, Toast.LENGTH_LONG).show()
             }
         }
 
