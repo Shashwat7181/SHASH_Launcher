@@ -199,15 +199,71 @@ class RemoteAdminManager private constructor(context: Context) {
 
     private fun fetchConfig(): RemoteAdminState {
         return try {
-            fetchConfigFrom(BACKEND_CONFIG_URL)
+            fetchSupabaseConfig()
         } catch (primaryException: Exception) {
-            Log.w(TAG, "Launcher backend admin config unavailable; using GitHub fallback", primaryException)
+            Log.w(TAG, "Supabase admin config unavailable; using backend fallback", primaryException)
             try {
-                fetchConfigFrom(GITHUB_CONFIG_URL)
+                fetchConfigFrom(BACKEND_CONFIG_URL)
             } catch (fallbackException: Exception) {
-                fallbackException.addSuppressed(primaryException)
-                throw fallbackException
+                Log.w(TAG, "Backend admin config unavailable; using GitHub fallback", fallbackException)
+                try {
+                    fetchConfigFrom(GITHUB_CONFIG_URL)
+                } catch (githubException: Exception) {
+                    githubException.addSuppressed(primaryException)
+                    githubException.addSuppressed(fallbackException)
+                    throw githubException
+                }
             }
+        }
+    }
+
+    private fun fetchSupabaseConfig(): RemoteAdminState {
+        val url = "${com.android.launcher3.BuildConfig.SUPABASE_URL}/rest/v1/launcher_config" +
+            "?select=id,admin_notice,force_wallpaper_url,maintenance_lock,maintenance_pin_hash," +
+            "minimum_version_code,stable_version_code,beta_enabled,announcement," +
+            "emergency_kill_switch,rollout_percentage,target_channel,minimum_android_sdk," +
+            "target_version_code,scheduled_activation_at,config_version&id=eq.launcher&limit=1"
+        val connection = URL(url).openConnection() as HttpURLConnection
+        try {
+            connection.connectTimeout = NETWORK_TIMEOUT_MS
+            connection.readTimeout = NETWORK_TIMEOUT_MS
+            connection.useCaches = false
+            connection.requestMethod = "GET"
+            connection.setRequestProperty("apikey", com.android.launcher3.BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+            connection.setRequestProperty(
+                "Authorization",
+                "Bearer ${com.android.launcher3.BuildConfig.SUPABASE_PUBLISHABLE_KEY}",
+            )
+            connection.setRequestProperty("Accept", "application/json")
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                throw IOException("Supabase admin config returned HTTP ${connection.responseCode}")
+            }
+            val rows = org.json.JSONArray(connection.inputStream.use { readLimited(it, MAX_CONFIG_BYTES) })
+            if (rows.length() == 0) throw IOException("Supabase launcher config is missing")
+            val json = rows.getJSONObject(0)
+            return RemoteAdminState(
+                adminNotice = json.optString("admin_notice").trim().take(MAX_NOTICE_LENGTH),
+                forceWallpaperUrl = json.optString("force_wallpaper_url").trim(),
+                maintenanceLock = json.optBoolean("maintenance_lock", false),
+                maintenancePinHash = json.optString("maintenance_pin_hash").trim(),
+                minimumVersionCode = json.opt("minimum_version_code")
+                    ?.takeIf { it != JSONObject.NULL }?.toString()?.toLongOrNull(),
+                stableVersionCode = json.opt("stable_version_code")
+                    ?.takeIf { it != JSONObject.NULL }?.toString()?.toLongOrNull(),
+                betaEnabled = json.optBoolean("beta_enabled", true),
+                announcement = json.optString("announcement").trim().take(MAX_NOTICE_LENGTH),
+                emergencyKillSwitch = json.optBoolean("emergency_kill_switch", false),
+                rolloutPercentage = json.optInt("rollout_percentage", 100).coerceIn(0, 100),
+                targetChannel = json.optString("target_channel", "stable"),
+                minimumAndroidSdk = json.opt("minimum_android_sdk")
+                    ?.takeIf { it != JSONObject.NULL }?.toString()?.toIntOrNull(),
+                targetVersionCode = json.opt("target_version_code")
+                    ?.takeIf { it != JSONObject.NULL }?.toString()?.toLongOrNull(),
+                scheduledActivationAt = json.optString("scheduled_activation_at").trim(),
+                configVersion = json.optLong("config_version", 1L),
+            )
+        } finally {
+            connection.disconnect()
         }
     }
 

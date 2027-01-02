@@ -39,6 +39,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import androidx.core.content.getSystemService
+import app.lawnchair.admin.RemoteAdminManager
 import com.android.launcher3.BuildConfig
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -46,6 +47,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -148,7 +150,17 @@ class SoftwareUpdateManager private constructor(context: Context) {
         if (!updateCheckInProgress.compareAndSet(false, true)) return@launch
         mutableState.value = mutableState.value.copy(isChecking = true, message = null)
         try {
-            val releases = fetchReleases()
+            val remoteAdmin = RemoteAdminManager.getInstance(appContext)
+            remoteAdmin.refresh().join()
+            val adminState = remoteAdmin.state.value
+            if (adminState.emergencyKillSwitch) {
+                mutableState.value = mutableState.value.copy(
+                    isChecking = false,
+                    message = "Updates are temporarily disabled by the administrator.",
+                )
+                return@launch
+            }
+            val releases = fetchReleases(adminState)
             val update = releases.firstOrNull()
                 ?: throw IOException("No published launcher releases were found")
             preferences.edit().putLong(KEY_LAST_UPDATE_CHECK, System.currentTimeMillis()).apply()
@@ -624,7 +636,9 @@ class SoftwareUpdateManager private constructor(context: Context) {
         }
     }
 
-    private fun fetchReleases(): List<LauncherUpdate> {
+    private fun fetchReleases(
+        adminState: app.lawnchair.admin.RemoteAdminState,
+    ): List<LauncherUpdate> {
         val connection = URL("$GITHUB_RELEASES_URL?per_page=10&t=${System.currentTimeMillis()}")
             .openConnection() as HttpURLConnection
         try {
@@ -689,10 +703,38 @@ class SoftwareUpdateManager private constructor(context: Context) {
             }
             if (parsed.isEmpty()) throw IOException("No published launcher APK releases were found")
 
-            val selectedChannel = mutableState.value.updateChannel
-            val channelReleases = parsed.filter { release ->
+            var selectedChannel = adminState.targetChannel
+                .takeIf { it in setOf("stable", "beta", "alpha", "nightly") }
+                ?: mutableState.value.updateChannel
+            if (!adminState.betaEnabled &&
+                selectedChannel in setOf("beta", "alpha", "nightly")
+            ) {
+                selectedChannel = "stable"
+            }
+            var channelReleases = parsed.filter { release ->
                 release.channel == selectedChannel ||
                     (selectedChannel == "stable" && release.channel == "stable")
+            }
+            if (adminState.targetVersionCode != null) {
+                channelReleases = channelReleases.filter {
+                    it.versionCode == adminState.targetVersionCode
+                }
+            }
+            if (adminState.minimumAndroidSdk != null &&
+                Build.VERSION.SDK_INT < adminState.minimumAndroidSdk
+            ) {
+                channelReleases = emptyList()
+            }
+            if (adminState.rolloutPercentage < 100) {
+                val rolloutId = preferences.getString(KEY_ROLLOUT_ID, null)
+                    ?: UUID.randomUUID().toString().also {
+                        preferences.edit().putString(KEY_ROLLOUT_ID, it).apply()
+                    }
+                val rolloutHash = MessageDigest.getInstance("SHA-256")
+                    .digest(rolloutId.toByteArray(Charsets.UTF_8))
+                    .fold(0) { value, byte -> (value * 31 + (byte.toInt() and 0xff)) and 0x7fffffff }
+                val included = (rolloutHash % 100) < adminState.rolloutPercentage
+                if (!included) channelReleases = emptyList()
             }
             if (channelReleases.isEmpty()) throw IOException("No $selectedChannel launcher releases were found")
 
@@ -783,6 +825,7 @@ class SoftwareUpdateManager private constructor(context: Context) {
         private const val KEY_WIFI_ONLY = "download_wifi_only"
         private const val KEY_CHARGING_ONLY = "download_charging_only"
         private const val KEY_DOWNLOAD_IS_DELTA = "download_is_delta"
+        private const val KEY_ROLLOUT_ID = "rollout_install_id"
         private const val APK_FILE_NAME = "shashwat-launcher-update.apk"
         private const val PATCH_FILE_NAME = "shashwat-launcher-update.bsdiff"
         private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
