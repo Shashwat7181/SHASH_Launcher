@@ -607,6 +607,7 @@ class LawnchairLauncher : QuickstepLauncher() {
 
     override fun onResume() {
         super.onResume()
+        RemoteAdminManager.getInstance(this).refresh()
         refreshCustomHomeWallpaper()
         restartIfPending()
         refreshPredictionContainersFromModel()
