@@ -24,6 +24,7 @@ package app.lawnchair.ui.preferences.destinations
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -74,6 +75,9 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
     val prefs2 = preferenceManager2()
     val adminManager = remember { RemoteAdminManager.getInstance(context) }
     val adminState by adminManager.state.collectAsStateWithLifecycle()
+    var telemetryEnabled by remember {
+        mutableStateOf(LauncherTelemetry.isConsentGranted(context))
+    }
     val iconPacks by LocalPreferenceInteractor.current.iconPacks.collectAsStateWithLifecycle()
     val themedIconsAdapter = prefs.themedIcons.getAdapter()
     val drawerThemedIconsAdapter = prefs.drawerThemedIcons.getAdapter()
@@ -123,6 +127,19 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
                 onClick = {
                     adminManager.refresh()
                     LauncherTelemetry.ping(context)
+                },
+            )
+        }
+        PreferenceGroup(heading = stringResource(R.string.telemetry_settings_heading)) {
+            ClickablePreference(
+                label = stringResource(R.string.telemetry_settings_toggle),
+                subtitle = stringResource(
+                    if (telemetryEnabled) R.string.telemetry_settings_enabled
+                    else R.string.telemetry_settings_disabled,
+                ),
+                onClick = {
+                    telemetryEnabled = !telemetryEnabled
+                    LauncherTelemetry.setConsent(context, telemetryEnabled)
                 },
             )
         }

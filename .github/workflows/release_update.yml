@@ -78,11 +78,17 @@ jobs:
             echo ${{ secrets.KEYSTORE }} | base64 --decode > ${{ github.workspace }}/key.jks
           fi
       - name: Build release APK
-        run: ./gradlew assembleLawnWithQuickstepGithubRelease
+        run: |
+          set -euo pipefail
+          ./gradlew assembleLawnWithQuickstepGithubRelease :admin-app:assembleRelease
       - name: Rename artifact
         env:
           ARTIFACT_NAME: ${{ github.event.inputs.artifactName }}
-        run: mv build/outputs/apk/**/**/*.apk "$ARTIFACT_NAME"
+        run: |
+          set -euo pipefail
+          mv build/outputs/apk/**/**/*.apk "$ARTIFACT_NAME"
+          admin_apk="$(find admin-app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -print)"
+          cp "$admin_apk" "ShashwatLauncher-Admin.1.0.release.apk"
       - name: Attest
         uses: actions/attest-build-provenance@v4
         with:
@@ -91,7 +97,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: Release APK
-          path: ${{ github.event.inputs.artifactName }}
+          path: |
+            ${{ github.event.inputs.artifactName }}
+            ShashwatLauncher-Admin.1.0.release.apk
 
   publish-github-release:
     runs-on: ubuntu-latest
@@ -124,7 +132,9 @@ jobs:
           prerelease: ${{ github.event.inputs.prerelease }}
           draft: true
           body_path: ${{ runner.temp }}/release-notes.md
-          files: artifacts/release-apk/${{ github.event.inputs.artifactName }}
+          files: |
+            artifacts/release-apk/${{ github.event.inputs.artifactName }}
+            artifacts/release-apk/ShashwatLauncher-Admin.1.0.release.apk
           name: ${{ github.event.inputs.releaseName }}
 
   publish-telegram-update-post:

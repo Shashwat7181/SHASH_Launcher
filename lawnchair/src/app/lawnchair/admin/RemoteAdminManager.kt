@@ -49,6 +49,18 @@ data class RemoteAdminState(
     val adminNotice: String = "",
     val forceWallpaperUrl: String = "",
     val maintenanceLock: Boolean = false,
+    val maintenancePinHash: String = "",
+    val minimumVersionCode: Long? = null,
+    val stableVersionCode: Long? = null,
+    val betaEnabled: Boolean = true,
+    val announcement: String = "",
+    val emergencyKillSwitch: Boolean = false,
+    val rolloutPercentage: Int = 100,
+    val targetChannel: String = "stable",
+    val minimumAndroidSdk: Int? = null,
+    val targetVersionCode: Long? = null,
+    val scheduledActivationAt: String = "",
+    val configVersion: Long = 1L,
     val maintenancePinOverride: Boolean = false,
     val lastSyncedAt: Long = 0L,
     val forcedWallpaperUri: Uri? = null,
@@ -104,6 +116,18 @@ class RemoteAdminManager private constructor(context: Context) {
                 .putString(KEY_ADMIN_NOTICE, updated.adminNotice)
                 .putString(KEY_FORCE_WALLPAPER_URL, updated.forceWallpaperUrl)
                 .putBoolean(KEY_MAINTENANCE_LOCK, updated.maintenanceLock)
+                .putString(KEY_MAINTENANCE_PIN_HASH, updated.maintenancePinHash)
+                .putLong(KEY_MINIMUM_VERSION_CODE, updated.minimumVersionCode ?: -1L)
+                .putLong(KEY_STABLE_VERSION_CODE, updated.stableVersionCode ?: -1L)
+                .putBoolean(KEY_BETA_ENABLED, updated.betaEnabled)
+                .putString(KEY_ANNOUNCEMENT, updated.announcement)
+                .putBoolean(KEY_EMERGENCY_KILL_SWITCH, updated.emergencyKillSwitch)
+                .putInt(KEY_ROLLOUT_PERCENTAGE, updated.rolloutPercentage)
+                .putString(KEY_TARGET_CHANNEL, updated.targetChannel)
+                .putInt(KEY_MINIMUM_ANDROID_SDK, updated.minimumAndroidSdk ?: -1)
+                .putLong(KEY_TARGET_VERSION_CODE, updated.targetVersionCode ?: -1L)
+                .putString(KEY_SCHEDULED_ACTIVATION_AT, updated.scheduledActivationAt)
+                .putLong(KEY_CONFIG_VERSION, updated.configVersion)
                 .putBoolean(KEY_MAINTENANCE_PIN_OVERRIDE, false)
                 .putLong(KEY_LAST_SYNCED_AT, updated.lastSyncedAt)
                 .apply()
@@ -121,7 +145,16 @@ class RemoteAdminManager private constructor(context: Context) {
     }
 
     fun unlockWithAdminPin(pin: String): Boolean {
-        if (pin != DEFAULT_ADMIN_PIN) return false
+        val expectedHash = mutableState.value.maintenancePinHash
+        if (expectedHash.isBlank()) return false
+        val suppliedHash = MessageDigest.getInstance("SHA-256")
+            .digest(pin.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        if (!MessageDigest.isEqual(
+                expectedHash.lowercase().toByteArray(Charsets.UTF_8),
+                suppliedHash.toByteArray(Charsets.UTF_8),
+            )
+        ) return false
         preferences.edit().putBoolean(KEY_MAINTENANCE_PIN_OVERRIDE, true).apply()
         mutableState.value = mutableState.value.copy(maintenancePinOverride = true)
         return true
@@ -142,6 +175,22 @@ class RemoteAdminManager private constructor(context: Context) {
             adminNotice = preferences.getString(KEY_ADMIN_NOTICE, "").orEmpty(),
             forceWallpaperUrl = forceWallpaperUrl,
             maintenanceLock = preferences.getBoolean(KEY_MAINTENANCE_LOCK, false),
+            maintenancePinHash = preferences.getString(KEY_MAINTENANCE_PIN_HASH, "").orEmpty(),
+            minimumVersionCode = preferences.getLong(KEY_MINIMUM_VERSION_CODE, -1L)
+                .takeIf { it >= 0L },
+            stableVersionCode = preferences.getLong(KEY_STABLE_VERSION_CODE, -1L)
+                .takeIf { it >= 0L },
+            betaEnabled = preferences.getBoolean(KEY_BETA_ENABLED, true),
+            announcement = preferences.getString(KEY_ANNOUNCEMENT, "").orEmpty(),
+            emergencyKillSwitch = preferences.getBoolean(KEY_EMERGENCY_KILL_SWITCH, false),
+            rolloutPercentage = preferences.getInt(KEY_ROLLOUT_PERCENTAGE, 100),
+            targetChannel = preferences.getString(KEY_TARGET_CHANNEL, "stable").orEmpty(),
+            minimumAndroidSdk = preferences.getInt(KEY_MINIMUM_ANDROID_SDK, -1)
+                .takeIf { it >= 0 },
+            targetVersionCode = preferences.getLong(KEY_TARGET_VERSION_CODE, -1L)
+                .takeIf { it >= 0L },
+            scheduledActivationAt = preferences.getString(KEY_SCHEDULED_ACTIVATION_AT, "").orEmpty(),
+            configVersion = preferences.getLong(KEY_CONFIG_VERSION, 1L),
             maintenancePinOverride = preferences.getBoolean(KEY_MAINTENANCE_PIN_OVERRIDE, false),
             lastSyncedAt = preferences.getLong(KEY_LAST_SYNCED_AT, 0L),
             forcedWallpaperUri = forcedWallpaperUri,
@@ -150,15 +199,73 @@ class RemoteAdminManager private constructor(context: Context) {
 
     private fun fetchConfig(): RemoteAdminState {
         return try {
-            fetchConfigFrom(BACKEND_CONFIG_URL)
+            fetchSupabaseConfig()
         } catch (primaryException: Exception) {
-            Log.w(TAG, "Launcher backend admin config unavailable; using GitHub fallback", primaryException)
+            Log.w(TAG, "Supabase admin config unavailable; using backend fallback", primaryException)
             try {
-                fetchConfigFrom(GITHUB_CONFIG_URL)
+                fetchConfigFrom(BACKEND_CONFIG_URL)
             } catch (fallbackException: Exception) {
-                fallbackException.addSuppressed(primaryException)
-                throw fallbackException
+                Log.w(TAG, "Launcher backend admin config unavailable; using GitHub fallback", fallbackException)
+                try {
+                    fetchConfigFrom(GITHUB_CONFIG_URL)
+                } catch (githubException: Exception) {
+                    githubException.addSuppressed(primaryException)
+                    githubException.addSuppressed(fallbackException)
+                    throw githubException
+                }
             }
+        }
+    }
+
+    private fun fetchSupabaseConfig(): RemoteAdminState {
+        val url = "${com.android.launcher3.BuildConfig.SUPABASE_URL}/rest/v1/launcher_config" +
+        "?select=admin_notice,force_wallpaper_url,maintenance_lock,maintenance_pin_hash,minimum_version_code," +
+            "stable_version_code,beta_enabled,announcement,emergency_kill_switch,rollout_percentage," +
+            "target_channel,minimum_android_sdk,target_version_code,scheduled_activation_at,config_version" +
+            "&id=eq.launcher&limit=1"
+        val connection = URL(url).openConnection() as HttpURLConnection
+        try {
+            connection.connectTimeout = NETWORK_TIMEOUT_MS
+            connection.readTimeout = NETWORK_TIMEOUT_MS
+            connection.useCaches = false
+            connection.requestMethod = "GET"
+            connection.setRequestProperty("apikey", com.android.launcher3.BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+            connection.setRequestProperty(
+                "Authorization",
+                "Bearer ${com.android.launcher3.BuildConfig.SUPABASE_PUBLISHABLE_KEY}",
+            )
+            connection.setRequestProperty("Accept", "application/json")
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                throw IOException("Supabase admin config returned HTTP ${connection.responseCode}")
+            }
+            val array = org.json.JSONArray(connection.inputStream.use { readLimited(it, MAX_CONFIG_BYTES) })
+            if (array.length() == 0) throw IOException("Supabase admin config is missing")
+            val json = array.getJSONObject(0)
+            return RemoteAdminState(
+                adminNotice = json.optString("admin_notice").trim().take(MAX_NOTICE_LENGTH),
+                forceWallpaperUrl = json.optString("force_wallpaper_url").trim(),
+                maintenanceLock = json.optBoolean("maintenance_lock", false),
+                maintenancePinHash = json.optString("maintenance_pin_hash").trim(),
+                minimumVersionCode = json.opt("minimum_version_code")
+                    ?.takeIf { it != JSONObject.NULL }
+                    ?.toString()?.toLongOrNull(),
+                stableVersionCode = json.opt("stable_version_code")
+                    ?.takeIf { it != JSONObject.NULL }
+                    ?.toString()?.toLongOrNull(),
+                betaEnabled = json.optBoolean("beta_enabled", true),
+                announcement = json.optString("announcement").trim().take(MAX_NOTICE_LENGTH),
+                emergencyKillSwitch = json.optBoolean("emergency_kill_switch", false),
+                rolloutPercentage = json.optInt("rollout_percentage", 100).coerceIn(0, 100),
+                targetChannel = json.optString("target_channel", "stable"),
+                minimumAndroidSdk = json.opt("minimum_android_sdk")
+                    ?.takeIf { it != JSONObject.NULL }?.toString()?.toIntOrNull(),
+                targetVersionCode = json.opt("target_version_code")
+                    ?.takeIf { it != JSONObject.NULL }?.toString()?.toLongOrNull(),
+                scheduledActivationAt = json.optString("scheduled_activation_at").trim(),
+                configVersion = json.optLong("config_version", 1L),
+            )
+        } finally {
+            connection.disconnect()
         }
     }
 
@@ -187,6 +294,10 @@ class RemoteAdminManager private constructor(context: Context) {
                     "maintenanceLock",
                     json.optBoolean("maintenance_lock", false),
                 ),
+                maintenancePinHash = json.optString(
+                    "maintenancePinHash",
+                    json.optString("maintenance_pin_hash"),
+                ).trim(),
             )
         } finally {
             connection.disconnect()
@@ -305,8 +416,19 @@ class RemoteAdminManager private constructor(context: Context) {
         private const val KEY_CACHED_WALLPAPER_URL = "cached_wallpaper_url"
         private const val KEY_MAINTENANCE_LOCK = "maintenance_lock"
         private const val KEY_MAINTENANCE_PIN_OVERRIDE = "maintenance_pin_override"
+        private const val KEY_MAINTENANCE_PIN_HASH = "maintenance_pin_hash"
+        private const val KEY_MINIMUM_VERSION_CODE = "minimum_version_code"
+        private const val KEY_STABLE_VERSION_CODE = "stable_version_code"
+        private const val KEY_BETA_ENABLED = "beta_enabled"
+        private const val KEY_ANNOUNCEMENT = "announcement"
+        private const val KEY_EMERGENCY_KILL_SWITCH = "emergency_kill_switch"
+        private const val KEY_ROLLOUT_PERCENTAGE = "rollout_percentage"
+        private const val KEY_TARGET_CHANNEL = "target_channel"
+        private const val KEY_MINIMUM_ANDROID_SDK = "minimum_android_sdk"
+        private const val KEY_TARGET_VERSION_CODE = "target_version_code"
+        private const val KEY_SCHEDULED_ACTIVATION_AT = "scheduled_activation_at"
+        private const val KEY_CONFIG_VERSION = "config_version"
         private const val KEY_LAST_SYNCED_AT = "last_synced_at"
-        private const val DEFAULT_ADMIN_PIN = "7181"
         private const val NETWORK_TIMEOUT_MS = 5_000
         private const val MAX_CONFIG_BYTES = 64 * 1024
         private const val MAX_NOTICE_LENGTH = 500

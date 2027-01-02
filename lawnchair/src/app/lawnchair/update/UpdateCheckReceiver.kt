@@ -7,6 +7,8 @@ import android.content.pm.PackageInstaller
 import android.os.Build
 import android.net.Uri
 import app.lawnchair.ui.preferences.PreferenceActivity
+import app.lawnchair.admin.LauncherTelemetry
+import org.json.JSONObject
 
 class UpdateCheckReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -35,6 +37,11 @@ class UpdateCheckReceiver : BroadcastReceiver() {
                 manager.updateInstallMessage(message)
             }
             if (status == PackageInstaller.STATUS_SUCCESS) {
+                LauncherTelemetry.recordEvent(
+                    context,
+                    "update_install_success",
+                    JSONObject().put("status", status),
+                )
                 manager.updateInstallComplete()
                 val launchIntent = Intent(context, PreferenceActivity::class.java).apply {
                     action = Intent.ACTION_VIEW
@@ -46,6 +53,12 @@ class UpdateCheckReceiver : BroadcastReceiver() {
                     )
                 }
                 context.startActivity(launchIntent)
+            } else {
+                LauncherTelemetry.recordEvent(
+                    context,
+                    "update_install_failed",
+                    JSONObject().put("status", status),
+                )
             }
             return
         }
