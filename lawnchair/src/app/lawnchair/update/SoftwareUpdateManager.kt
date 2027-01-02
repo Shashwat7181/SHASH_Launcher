@@ -715,6 +715,18 @@ class SoftwareUpdateManager private constructor(context: Context) {
                 release.channel == selectedChannel ||
                     (selectedChannel == "stable" && release.channel == "stable")
             }
+            adminState.minimumVersionCode?.let { minimumVersionCode ->
+                channelReleases = channelReleases.filter {
+                    it.versionCode >= minimumVersionCode
+                }
+            }
+            if (selectedChannel == "stable") {
+                adminState.stableVersionCode?.let { stableVersionCode ->
+                    channelReleases = channelReleases.filter {
+                        it.versionCode == stableVersionCode
+                    }
+                }
+            }
             if (adminState.targetVersionCode != null) {
                 channelReleases = channelReleases.filter {
                     it.versionCode == adminState.targetVersionCode

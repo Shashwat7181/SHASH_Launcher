@@ -110,7 +110,9 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
                 DateFormat.getDateTimeInstance().format(Date(adminState.lastSyncedAt))
             }
             PreferenceTemplate(
-                title = { Text(stringResource(R.string.admin_last_synced, lastSynced)) },
+                title = {
+                    Text(stringResource(R.string.admin_last_synced, lastSynced, adminState.configVersion))
+                },
                 description = adminState.syncError?.let { error -> { Text(error) } },
             )
             ClickablePreference(

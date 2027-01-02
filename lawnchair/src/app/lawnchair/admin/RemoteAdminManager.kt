@@ -34,7 +34,6 @@ import java.net.URL
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -43,6 +42,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 
 data class RemoteAdminState(
@@ -75,72 +76,72 @@ class RemoteAdminManager private constructor(context: Context) {
     private val appContext = context.applicationContext
     private val preferences = appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val syncInProgress = AtomicBoolean(false)
+    private val refreshMutex = Mutex()
     private val mutableState = MutableStateFlow(readCachedState())
 
     val state: StateFlow<RemoteAdminState> = mutableState.asStateFlow()
 
     fun refresh(): Job = scope.launch {
-        if (!syncInProgress.compareAndSet(false, true)) return@launch
-        mutableState.value = mutableState.value.copy(isSyncing = true, syncError = null)
-        try {
-            val remoteConfig = fetchConfig()
-            val forcedUri = when {
-                remoteConfig.forceWallpaperUrl.isBlank() -> {
-                    deleteCachedWallpaper()
-                    preferences.edit().remove(KEY_CACHED_WALLPAPER_URL).apply()
-                    null
-                }
-
-                remoteConfig.forceWallpaperUrl == preferences.getString(KEY_CACHED_WALLPAPER_URL, null) &&
-                    wallpaperFileFor(remoteConfig.forceWallpaperUrl).isFile ->
-                    Uri.fromFile(wallpaperFileFor(remoteConfig.forceWallpaperUrl))
-
-                else -> {
-                    val oldWallpaperUrl = preferences.getString(KEY_CACHED_WALLPAPER_URL, null)
-                    val wallpaperFile = wallpaperFileFor(remoteConfig.forceWallpaperUrl)
-                    downloadWallpaper(remoteConfig.forceWallpaperUrl, wallpaperFile)
-                    preferences.edit().putString(KEY_CACHED_WALLPAPER_URL, remoteConfig.forceWallpaperUrl).apply()
-                    oldWallpaperUrl?.takeIf { it != remoteConfig.forceWallpaperUrl }?.let {
-                        wallpaperFileFor(it).delete()
+        refreshMutex.withLock {
+            mutableState.value = mutableState.value.copy(isSyncing = true, syncError = null)
+            try {
+                val remoteConfig = fetchSupabaseConfig()
+                val forcedUri = when {
+                    remoteConfig.forceWallpaperUrl.isBlank() -> {
+                        deleteCachedWallpaper()
+                        preferences.edit().remove(KEY_CACHED_WALLPAPER_URL).apply()
+                        null
                     }
-                    Uri.fromFile(wallpaperFile)
+
+                    remoteConfig.forceWallpaperUrl == preferences.getString(KEY_CACHED_WALLPAPER_URL, null) &&
+                        wallpaperFileFor(remoteConfig.forceWallpaperUrl).isFile ->
+                        Uri.fromFile(wallpaperFileFor(remoteConfig.forceWallpaperUrl))
+
+                    else -> {
+                        val oldWallpaperUrl = preferences.getString(KEY_CACHED_WALLPAPER_URL, null)
+                        val wallpaperFile = wallpaperFileFor(remoteConfig.forceWallpaperUrl)
+                        downloadWallpaper(remoteConfig.forceWallpaperUrl, wallpaperFile)
+                        preferences.edit().putString(KEY_CACHED_WALLPAPER_URL, remoteConfig.forceWallpaperUrl).apply()
+                        oldWallpaperUrl?.takeIf { it != remoteConfig.forceWallpaperUrl }?.let {
+                            wallpaperFileFor(it).delete()
+                        }
+                        Uri.fromFile(wallpaperFile)
+                    }
                 }
+                val updated = remoteConfig.copy(
+                    maintenancePinOverride = false,
+                    lastSyncedAt = System.currentTimeMillis(),
+                    forcedWallpaperUri = forcedUri,
+                )
+                preferences.edit()
+                    .putString(KEY_ADMIN_NOTICE, updated.adminNotice)
+                    .putString(KEY_FORCE_WALLPAPER_URL, updated.forceWallpaperUrl)
+                    .putBoolean(KEY_MAINTENANCE_LOCK, updated.maintenanceLock)
+                    .putString(KEY_MAINTENANCE_PIN_HASH, updated.maintenancePinHash)
+                    .putLong(KEY_MINIMUM_VERSION_CODE, updated.minimumVersionCode ?: -1L)
+                    .putLong(KEY_STABLE_VERSION_CODE, updated.stableVersionCode ?: -1L)
+                    .putBoolean(KEY_BETA_ENABLED, updated.betaEnabled)
+                    .putString(KEY_ANNOUNCEMENT, updated.announcement)
+                    .putBoolean(KEY_EMERGENCY_KILL_SWITCH, updated.emergencyKillSwitch)
+                    .putInt(KEY_ROLLOUT_PERCENTAGE, updated.rolloutPercentage)
+                    .putString(KEY_TARGET_CHANNEL, updated.targetChannel)
+                    .putInt(KEY_MINIMUM_ANDROID_SDK, updated.minimumAndroidSdk ?: -1)
+                    .putLong(KEY_TARGET_VERSION_CODE, updated.targetVersionCode ?: -1L)
+                    .putString(KEY_SCHEDULED_ACTIVATION_AT, updated.scheduledActivationAt)
+                    .putLong(KEY_CONFIG_VERSION, updated.configVersion)
+                    .putBoolean(KEY_MAINTENANCE_PIN_OVERRIDE, false)
+                    .putLong(KEY_LAST_SYNCED_AT, updated.lastSyncedAt)
+                    .apply()
+                mutableState.value = updated
+            } catch (exception: Exception) {
+                Log.w(TAG, "Supabase admin configuration sync failed; retaining cached settings", exception)
+                mutableState.value = mutableState.value.copy(
+                    isSyncing = false,
+                    syncError = exception.message ?: "Sync failed",
+                )
+            } finally {
+                mutableState.value = mutableState.value.copy(isSyncing = false)
             }
-            val updated = remoteConfig.copy(
-                maintenancePinOverride = false,
-                lastSyncedAt = System.currentTimeMillis(),
-                forcedWallpaperUri = forcedUri,
-            )
-            preferences.edit()
-                .putString(KEY_ADMIN_NOTICE, updated.adminNotice)
-                .putString(KEY_FORCE_WALLPAPER_URL, updated.forceWallpaperUrl)
-                .putBoolean(KEY_MAINTENANCE_LOCK, updated.maintenanceLock)
-                .putString(KEY_MAINTENANCE_PIN_HASH, updated.maintenancePinHash)
-                .putLong(KEY_MINIMUM_VERSION_CODE, updated.minimumVersionCode ?: -1L)
-                .putLong(KEY_STABLE_VERSION_CODE, updated.stableVersionCode ?: -1L)
-                .putBoolean(KEY_BETA_ENABLED, updated.betaEnabled)
-                .putString(KEY_ANNOUNCEMENT, updated.announcement)
-                .putBoolean(KEY_EMERGENCY_KILL_SWITCH, updated.emergencyKillSwitch)
-                .putInt(KEY_ROLLOUT_PERCENTAGE, updated.rolloutPercentage)
-                .putString(KEY_TARGET_CHANNEL, updated.targetChannel)
-                .putInt(KEY_MINIMUM_ANDROID_SDK, updated.minimumAndroidSdk ?: -1)
-                .putLong(KEY_TARGET_VERSION_CODE, updated.targetVersionCode ?: -1L)
-                .putString(KEY_SCHEDULED_ACTIVATION_AT, updated.scheduledActivationAt)
-                .putLong(KEY_CONFIG_VERSION, updated.configVersion)
-                .putBoolean(KEY_MAINTENANCE_PIN_OVERRIDE, false)
-                .putLong(KEY_LAST_SYNCED_AT, updated.lastSyncedAt)
-                .apply()
-            mutableState.value = updated
-        } catch (exception: Exception) {
-            Log.w(TAG, "Admin configuration sync failed; retaining cached settings", exception)
-            mutableState.value = mutableState.value.copy(
-                isSyncing = false,
-                syncError = exception.message ?: "Sync failed",
-            )
-        } finally {
-            syncInProgress.set(false)
-            mutableState.value = mutableState.value.copy(isSyncing = false)
         }
     }
 
@@ -197,26 +198,6 @@ class RemoteAdminManager private constructor(context: Context) {
         )
     }
 
-    private fun fetchConfig(): RemoteAdminState {
-        return try {
-            fetchSupabaseConfig()
-        } catch (primaryException: Exception) {
-            Log.w(TAG, "Supabase admin config unavailable; using backend fallback", primaryException)
-            try {
-                fetchConfigFrom(BACKEND_CONFIG_URL)
-            } catch (fallbackException: Exception) {
-                Log.w(TAG, "Backend admin config unavailable; using GitHub fallback", fallbackException)
-                try {
-                    fetchConfigFrom(GITHUB_CONFIG_URL)
-                } catch (githubException: Exception) {
-                    githubException.addSuppressed(primaryException)
-                    githubException.addSuppressed(fallbackException)
-                    throw githubException
-                }
-            }
-        }
-    }
-
     private fun fetchSupabaseConfig(): RemoteAdminState {
         val url = "${com.android.launcher3.BuildConfig.SUPABASE_URL}/rest/v1/launcher_config" +
             "?select=id,admin_notice,force_wallpaper_url,maintenance_lock,maintenance_pin_hash," +
@@ -229,6 +210,8 @@ class RemoteAdminManager private constructor(context: Context) {
             connection.readTimeout = NETWORK_TIMEOUT_MS
             connection.useCaches = false
             connection.requestMethod = "GET"
+            connection.setRequestProperty("Cache-Control", "no-cache, no-store")
+            connection.setRequestProperty("Pragma", "no-cache")
             connection.setRequestProperty("apikey", com.android.launcher3.BuildConfig.SUPABASE_PUBLISHABLE_KEY)
             connection.setRequestProperty(
                 "Authorization",
@@ -261,41 +244,6 @@ class RemoteAdminManager private constructor(context: Context) {
                     ?.takeIf { it != JSONObject.NULL }?.toString()?.toLongOrNull(),
                 scheduledActivationAt = json.optString("scheduled_activation_at").trim(),
                 configVersion = json.optLong("config_version", 1L),
-            )
-        } finally {
-            connection.disconnect()
-        }
-    }
-
-    private fun fetchConfigFrom(baseUrl: String): RemoteAdminState {
-        val connection = URL("$baseUrl?t=${System.currentTimeMillis()}")
-            .openConnection() as HttpURLConnection
-        try {
-            connection.connectTimeout = NETWORK_TIMEOUT_MS
-            connection.readTimeout = NETWORK_TIMEOUT_MS
-            connection.useCaches = false
-            connection.requestMethod = "GET"
-            connection.setRequestProperty("Accept", "application/json")
-            connection.setRequestProperty("Cache-Control", "no-cache, no-store")
-            connection.setRequestProperty("Pragma", "no-cache")
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                throw IOException("Admin config request returned HTTP ${connection.responseCode}")
-            }
-            val json = JSONObject(connection.inputStream.use { readLimited(it, MAX_CONFIG_BYTES) })
-            return RemoteAdminState(
-                adminNotice = json.optString("adminNotice", json.optString("admin_notice"))
-                    .trim()
-                    .take(MAX_NOTICE_LENGTH),
-                forceWallpaperUrl = json.optString("forceWallpaperUrl", json.optString("force_wallpaper_url"))
-                    .trim(),
-                maintenanceLock = json.optBoolean(
-                    "maintenanceLock",
-                    json.optBoolean("maintenance_lock", false),
-                ),
-                maintenancePinHash = json.optString(
-                    "maintenancePinHash",
-                    json.optString("maintenance_pin_hash"),
-                ).trim(),
             )
         } finally {
             connection.disconnect()
@@ -403,10 +351,6 @@ class RemoteAdminManager private constructor(context: Context) {
 
     companion object {
         private const val TAG = "RemoteAdminManager"
-        private const val BACKEND_CONFIG_URL =
-            "https://django-backened-portfolio.onrender.com/api/launcher/config/"
-        private const val GITHUB_CONFIG_URL =
-            "https://raw.githubusercontent.com/Shashwat7181/SHASH_Launcher/main/admin/admin_config.json"
         private const val PREFERENCES_NAME = "remote_admin_config"
         private const val WALLPAPER_FILE_NAME = "admin-home-wallpaper"
         private const val KEY_ADMIN_NOTICE = "admin_notice"

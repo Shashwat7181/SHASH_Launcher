@@ -1223,7 +1223,7 @@
     <string name="admin_control_sync">Admin Control &amp; Sync</string>
     <string name="admin_sync_now">Sync Now</string>
     <string name="admin_syncing">Syncing admin configuration…</string>
-    <string name="admin_last_synced">Last synced: %1$s</string>
+    <string name="admin_last_synced">Last synced: %1$s · config v%2$d</string>
     <string name="admin_never_synced">Never</string>
     <string name="admin_maintenance_message">Shashwat Launcher is temporarily unavailable.</string>
     <string name="admin_sync_check_unlock">Sync &amp; Check Unlock</string>

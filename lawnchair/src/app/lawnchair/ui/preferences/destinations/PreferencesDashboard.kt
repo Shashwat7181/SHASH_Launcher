@@ -147,6 +147,11 @@ fun PreferencesDashboard(
                 PreferenceTemplate(title = { Text(text = adminState.adminNotice) })
             }
         }
+        if (adminState.announcement.isNotBlank()) {
+            PreferenceGroup(heading = "Launcher announcement") {
+                PreferenceTemplate(title = { Text(text = adminState.announcement) })
+            }
+        }
 
         if (BuildConfig.APPLICATION_ID.contains("nightly") || BuildConfig.DEBUG) {
             PreferencesDebugWarning()
