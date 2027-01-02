@@ -137,8 +137,8 @@ jobs:
           VERSION_CODE: ${{ steps.version.outputs.version_code }}
         run: |
           set -euo pipefail
-          apt-get update >/dev/null
-          apt-get install -y bsdiff >/dev/null
+          sudo apt-get update -y >/dev/null
+          sudo apt-get install -y bsdiff >/dev/null
 
           latest_body="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=10" \
             --jq '[.[] | select(.draft == false and .prerelease == false)][0].body // ""')"
