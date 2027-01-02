@@ -1,0 +1,111 @@
+name: Build signed Shashwat Admin APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'admin-app/**'
+      - 'admin/**'
+
+permissions:
+  contents: write
+
+jobs:
+  build-admin-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Prepare signing key
+        id: signing
+        shell: bash
+        env:
+          SIGNING_KEY_BASE64: ${{ secrets.ANDROID_SIGNING_KEY_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          keystore="$RUNNER_TEMP/shashwat-admin-keystore.jks"
+          if [[ -n "${SIGNING_KEY_BASE64:-}" ||
+                -n "${SIGNING_STORE_PASSWORD:-}" ||
+                -n "${SIGNING_KEY_ALIAS:-}" ||
+                -n "${SIGNING_KEY_PASSWORD:-}" ]]; then
+            [[ -n "${SIGNING_KEY_BASE64:-}" &&
+               -n "${SIGNING_STORE_PASSWORD:-}" &&
+               -n "${SIGNING_KEY_ALIAS:-}" &&
+               -n "${SIGNING_KEY_PASSWORD:-}" ]] ||
+              { echo "Configure all four ANDROID_SIGNING_* secrets together."; exit 1; }
+            printf '%s' "$SIGNING_KEY_BASE64" | base64 --decode > "$keystore"
+            signing_mode=persistent
+          else
+            signing_mode=ephemeral
+            SIGNING_STORE_PASSWORD="$(openssl rand -hex 24)"
+            SIGNING_KEY_PASSWORD="$SIGNING_STORE_PASSWORD"
+            SIGNING_KEY_ALIAS=shashwat-admin-ephemeral
+            keytool -genkeypair \
+              -noprompt \
+              -keystore "$keystore" \
+              -storetype JKS \
+              -alias "$SIGNING_KEY_ALIAS" \
+              -keyalg RSA \
+              -keysize 4096 \
+              -validity 10000 \
+              -dname "CN=Shashwat Admin, OU=Admin, O=Shashwat Launcher, C=US" \
+              -storepass "$SIGNING_STORE_PASSWORD" \
+              -keypass "$SIGNING_KEY_PASSWORD"
+          fi
+          {
+            printf 'storePassword=%s\n' "$SIGNING_STORE_PASSWORD"
+            printf 'keyAlias=%s\n' "$SIGNING_KEY_ALIAS"
+            printf 'keyPassword=%s\n' "$SIGNING_KEY_PASSWORD"
+            printf 'storeFile=%s\n' "$keystore"
+          } > "$GITHUB_WORKSPACE/keystore.properties"
+          echo "signing_mode=$signing_mode" >> "$GITHUB_OUTPUT"
+
+      - name: Build and verify admin APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew --no-daemon :admin-app:assembleRelease
+
+          mapfile -t apks < <(find admin-app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -print)
+          [[ "${#apks[@]}" -eq 1 ]] ||
+            { echo "Expected exactly one admin APK, found ${#apks[@]}."; exit 1; }
+
+          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print | sort -V | tail -n 1)"
+          [[ -n "$apksigner" ]] || { echo "apksigner was not found."; exit 1; }
+          cp "${apks[0]}" "ShashwatLauncher-Admin.1.0.${GITHUB_RUN_NUMBER}.apk"
+          "$apksigner" verify --verbose "ShashwatLauncher-Admin.1.0.${GITHUB_RUN_NUMBER}.apk"
+
+      - name: Upload admin APK artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: shashwat-admin-apk-${{ steps.signing.outputs.signing_mode }}-${{ github.run_number }}
+          path: ShashwatLauncher-Admin.1.0.${{ github.run_number }}.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish signed admin APK
+        if: steps.signing.outputs.signing_mode == 'persistent'
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: admin-v1.0.${{ github.run_number }}
+          name: Shashwat Admin 1.0.${{ github.run_number }}
+          draft: false
+          prerelease: false
+          make_latest: false
+          body: Separate signed admin control app. Do not install as a launcher replacement.
+          files: ShashwatLauncher-Admin.1.0.${{ github.run_number }}.apk

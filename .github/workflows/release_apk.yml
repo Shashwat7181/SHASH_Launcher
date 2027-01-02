@@ -111,7 +111,7 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x ./gradlew
-          ./gradlew --no-daemon assembleLawnWithQuickstepPlayRelease :admin-app:assembleRelease
+          ./gradlew --no-daemon assembleLawnWithQuickstepPlayRelease
 
           apk_dir="build/outputs/apk/lawnWithQuickstepPlay/release"
           mapfile -t apks < <(find "$apk_dir" -maxdepth 1 -type f -name '*.apk' -print)
@@ -127,14 +127,6 @@ jobs:
           fi
           "$apksigner" verify --verbose "${apks[0]}"
 
-          admin_apk_dir="admin-app/build/outputs/apk/release"
-          mapfile -t admin_apks < <(find "$admin_apk_dir" -maxdepth 1 -type f -name '*.apk' -print)
-          if [[ "${#admin_apks[@]}" -ne 1 ]]; then
-            echo "Expected exactly one admin release APK in $admin_apk_dir, found ${#admin_apks[@]}."
-            exit 1
-          fi
-          cp "${admin_apks[0]}" "ShashwatLauncher-Admin.1.0.release.apk"
-          "$apksigner" verify --verbose "ShashwatLauncher-Admin.1.0.release.apk"
           rm -f "$GITHUB_WORKSPACE/keystore.properties" "$KEYSTORE_PATH"
 
       - name: Build signed delta patch
@@ -175,7 +167,6 @@ jobs:
           name: shashwat-launcher-release-${{ steps.prepare-signing-key.outputs.signing_mode }}-${{ github.run_number }}
           path: |
             build/outputs/apk/lawnWithQuickstepPlay/release/*.apk
-            ShashwatLauncher-Admin.1.0.release.apk
             *.bsdiff
           if-no-files-found: error
           retention-days: 14
@@ -205,7 +196,6 @@ jobs:
           make_latest: true
           files: |
             build/outputs/apk/lawnWithQuickstepPlay/release/ShashwatLauncher.1.0.play.release.apk
-            ShashwatLauncher-Admin.1.0.release.apk
             *.bsdiff
 
       - name: Explain skipped release publishing

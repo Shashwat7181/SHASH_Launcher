@@ -50,7 +50,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import app.lawnchair.admin.RemoteAdminManager
-import app.lawnchair.admin.LauncherTelemetry
 import app.lawnchair.LawnchairApp.Companion.showQuickstepWarningIfNecessary
 import app.lawnchair.blur.LiveWallpaperCapture
 import app.lawnchair.blur.canBlurLauncherSurfaces
@@ -225,7 +224,6 @@ class LawnchairLauncher : QuickstepLauncher() {
         }
         layoutInflater.factory2 = LawnchairLayoutFactory(this)
         super.onCreate(savedInstanceState)
-        showTelemetryConsentIfNeeded()
         val remoteAdminManager = RemoteAdminManager.getInstance(this)
         findViewById<Button>(R.id.admin_sync_unlock_button)?.setOnClickListener {
             remoteAdminManager.refresh()
@@ -588,21 +586,6 @@ class LawnchairLauncher : QuickstepLauncher() {
         // Nothing reports the end of this animation, so the callbacks run when the launcher is back.
         addEventCallback(EVENT_RESUMED, callback::executeAllAndDestroy)
         return ActivityOptionsWrapper(options, callback)
-    }
-
-    private fun showTelemetryConsentIfNeeded() {
-        if (LauncherTelemetry.hasConsentDecision(this)) return
-        AlertDialog.Builder(this)
-            .setTitle(R.string.telemetry_consent_title)
-            .setMessage(R.string.telemetry_consent_message)
-            .setPositiveButton(R.string.telemetry_consent_allow) { _, _ ->
-                LauncherTelemetry.setConsent(this, true)
-            }
-            .setNegativeButton(R.string.telemetry_consent_decline) { _, _ ->
-                LauncherTelemetry.setConsent(this, false)
-            }
-            .setCancelable(false)
-            .show()
     }
 
     private fun showAdminPinOverrideDialog(remoteAdminManager: RemoteAdminManager) {

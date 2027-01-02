@@ -158,8 +158,6 @@ android {
         buildConfigField "String", "VERSION_DISPLAY_NAME", "\"${versionDisplayName}\""
         buildConfigField "String", "MAJOR_VERSION", "\"${majorVersion}\""
         buildConfigField "String", "COMMIT_HASH", "\"${buildCommit}\""
-        buildConfigField "String", "SUPABASE_URL", "\"https://mlsmojhuoqpximkeczjg.supabase.co\""
-        buildConfigField "String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_tr0Pewl0pK8uTSXakdwG0Q_MBVu31tF\""
         buildConfigField "boolean", "ENABLE_AUTO_INSTALLS_LAYOUT", "false"
 
         manifestPlaceholders.quickstepMinSdk = quickstepMinSdk
