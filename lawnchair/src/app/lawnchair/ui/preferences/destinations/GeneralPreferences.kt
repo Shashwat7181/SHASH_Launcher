@@ -235,14 +235,6 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
             }
         }
 
-        private fun openPrivacyPolicy(context: Context, policyUrl: String) {
-            try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(policyUrl)))
-            } catch (exception: ActivityNotFoundException) {
-                Toast.makeText(context, R.string.admin_privacy_open_failed, Toast.LENGTH_LONG).show()
-            }
-        }
-
         PreferenceGroup(
             modifier = Modifier,
             heading = stringResource(id = R.string.icons),
@@ -312,6 +304,14 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
                 )
             }
         }
+    }
+}
+
+private fun openPrivacyPolicy(context: Context, policyUrl: String) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(policyUrl)))
+    } catch (exception: ActivityNotFoundException) {
+        Toast.makeText(context, R.string.admin_privacy_open_failed, Toast.LENGTH_LONG).show()
     }
 }
 
