@@ -34,6 +34,7 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Environment
 import android.os.Build
+import android.os.BatteryManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
@@ -66,6 +67,7 @@ data class LauncherUpdate(
     val apkUrl: String,
     val channel: String = "stable",
     val isLatest: Boolean = false,
+    val deltaUrl: String = "",
 )
 
 data class SoftwareUpdateState(
@@ -79,6 +81,9 @@ data class SoftwareUpdateState(
     val downloadedVersionCode: Long? = null,
     val isInstalling: Boolean = false,
     val installComplete: Boolean = false,
+    val updateChannel: String = "stable",
+    val wifiOnly: Boolean = false,
+    val chargingOnly: Boolean = false,
     val message: String? = null,
 )
 
@@ -92,8 +97,14 @@ class SoftwareUpdateManager private constructor(context: Context) {
         appContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: appContext.filesDir,
         APK_FILE_NAME,
     )
+    private val patchFile = File(apkFile.parentFile, PATCH_FILE_NAME)
     private val mutableState = MutableStateFlow(
-        SoftwareUpdateState(currentVersionCode = installedVersionCode()),
+        SoftwareUpdateState(
+            currentVersionCode = installedVersionCode(),
+            updateChannel = preferences.getString(KEY_UPDATE_CHANNEL, "stable") ?: "stable",
+            wifiOnly = preferences.getBoolean(KEY_WIFI_ONLY, false),
+            chargingOnly = preferences.getBoolean(KEY_CHARGING_ONLY, false),
+        ),
     )
     private val connectivityManager =
         appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -229,23 +240,45 @@ class SoftwareUpdateManager private constructor(context: Context) {
             )
             return@launch
         }
+        if (mutableState.value.wifiOnly && !isOnUnmeteredNetwork()) {
+            mutableState.value = mutableState.value.copy(
+                isDownloading = false,
+                message = appContext.getString(com.android.launcher3.R.string.software_update_waiting_for_wifi),
+            )
+            return@launch
+        }
+        if (mutableState.value.chargingOnly && !isCharging()) {
+            mutableState.value = mutableState.value.copy(
+                isDownloading = false,
+                message = appContext.getString(com.android.launcher3.R.string.software_update_waiting_for_charging),
+            )
+            return@launch
+        }
         try {
             if (apkFile.exists() && !apkFile.delete()) {
                 throw IOException("Could not remove the previous update APK")
             }
+            if (patchFile.exists() && !patchFile.delete()) {
+                throw IOException("Could not remove the previous update patch")
+            }
             preferences.edit().remove(KEY_DOWNLOAD_VERSION_CODE).apply()
-            val request = DownloadManager.Request(Uri.parse(selectedUpdate.apkUrl))
+            val useDelta = selectedUpdate.deltaUrl.isNotBlank()
+            val downloadUrl = if (useDelta) selectedUpdate.deltaUrl else selectedUpdate.apkUrl
+            val destinationFile = if (useDelta) patchFile else apkFile
+            val destinationName = if (useDelta) PATCH_FILE_NAME else APK_FILE_NAME
+            val request = DownloadManager.Request(Uri.parse(downloadUrl))
                 .setTitle(appContext.getString(com.android.launcher3.R.string.software_update_download_title))
                 .setDescription(selectedUpdate.versionName)
                 .setMimeType(APK_MIME_TYPE)
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setAllowedOverMetered(true)
+                .setAllowedOverMetered(!mutableState.value.wifiOnly)
                 .setAllowedOverRoaming(false)
-                .setDestinationInExternalFilesDir(appContext, Environment.DIRECTORY_DOWNLOADS, APK_FILE_NAME)
+                .setDestinationInExternalFilesDir(appContext, Environment.DIRECTORY_DOWNLOADS, destinationName)
             val downloadId = downloadManager.enqueue(request)
             preferences.edit()
                 .putLong(KEY_DOWNLOAD_ID, downloadId)
                 .putLong(KEY_DOWNLOAD_VERSION_CODE, selectedUpdate.versionCode)
+                .putBoolean(KEY_DOWNLOAD_IS_DELTA, useDelta)
                 .apply()
             mutableState.value = mutableState.value.copy(
                 isDownloading = true,
@@ -378,6 +411,7 @@ class SoftwareUpdateManager private constructor(context: Context) {
                 appPackageName = appContext.packageName
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
                     setAllowDowngrade(true)
+                    installFlags = installFlags or PackageManager.INSTALL_ALLOW_DOWNGRADE
                 }
             }
             sessionId = packageInstaller.createSession(params)
@@ -478,6 +512,45 @@ class SoftwareUpdateManager private constructor(context: Context) {
         )
     }
 
+    fun setUpdateChannel(channel: String) {
+        val normalized = channel.lowercase().takeIf {
+            it in setOf("stable", "beta", "alpha", "nightly")
+        } ?: "stable"
+        preferences.edit().putString(KEY_UPDATE_CHANNEL, normalized).apply()
+        mutableState.value = mutableState.value.copy(updateChannel = normalized)
+        checkForUpdates()
+    }
+
+    fun setWifiOnly(enabled: Boolean) {
+        preferences.edit().putBoolean(KEY_WIFI_ONLY, enabled).apply()
+        mutableState.value = mutableState.value.copy(wifiOnly = enabled)
+    }
+
+    fun setChargingOnly(enabled: Boolean) {
+        preferences.edit().putBoolean(KEY_CHARGING_ONLY, enabled).apply()
+        mutableState.value = mutableState.value.copy(chargingOnly = enabled)
+    }
+
+    private fun isOnUnmeteredNetwork(): Boolean {
+        val network = connectivityManager.activeNetwork ?: return false
+        val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_METERED)
+    }
+
+    private fun isCharging(): Boolean {
+        val batteryStatus = appContext.registerReceiver(
+            null,
+            android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED),
+        )
+        val status = batteryStatus?.getIntExtra(
+            BatteryManager.EXTRA_STATUS,
+            BatteryManager.BATTERY_STATUS_UNKNOWN,
+        ) ?: BatteryManager.BATTERY_STATUS_UNKNOWN
+        return status == BatteryManager.BATTERY_STATUS_CHARGING ||
+            status == BatteryManager.BATTERY_STATUS_FULL
+    }
+
     private suspend fun monitorDownload(downloadId: Long) {
         while (true) {
             val query = DownloadManager.Query().setFilterById(downloadId)
@@ -501,6 +574,26 @@ class SoftwareUpdateManager private constructor(context: Context) {
             when (status) {
                 DownloadManager.STATUS_SUCCESSFUL -> {
                     preferences.edit().remove(KEY_DOWNLOAD_ID).apply()
+                    if (preferences.getBoolean(KEY_DOWNLOAD_IS_DELTA, false)) {
+                        try {
+                            val oldApk = File(appContext.packageManager.getApplicationInfo(
+                                appContext.packageName,
+                                0,
+                            ).sourceDir)
+                            BsdiffPatcher.apply(oldApk, patchFile, apkFile)
+                            patchFile.delete()
+                        } catch (exception: Exception) {
+                            patchFile.delete()
+                            deleteCachedUpdate()
+                            mutableState.value = mutableState.value.copy(
+                                isDownloading = false,
+                                message = appContext.getString(com.android.launcher3.R.string.software_update_delta_failed),
+                            )
+                            return
+                        } finally {
+                            preferences.edit().remove(KEY_DOWNLOAD_IS_DELTA).apply()
+                        }
+                    }
                     if (!apkFile.isFile) {
                         preferences.edit().remove(KEY_DOWNLOAD_VERSION_CODE).apply()
                     }
@@ -569,6 +662,18 @@ class SoftwareUpdateManager private constructor(context: Context) {
                 val apkUrl = apkAsset?.optString("browser_download_url")?.trim().orEmpty()
                 if (!isAllowedDownloadUrl(apkUrl)) continue
 
+                val fromCode = installedVersionCode()
+                val deltaAsset = (0 until assets.length())
+                    .map { assets.getJSONObject(it) }
+                    .firstOrNull {
+                        it.optString("name").contains(
+                            ".from.$fromCode.",
+                            ignoreCase = true,
+                        ) && it.optString("name").endsWith(".bsdiff", ignoreCase = true)
+                    }
+                val deltaUrl = deltaAsset?.optString("browser_download_url")?.trim().orEmpty()
+                    .takeIf { isAllowedDownloadUrl(it) }.orEmpty()
+
                 parsed += LauncherUpdate(
                     versionCode = versionCode,
                     versionName = RELEASE_VERSION_NAME.find(body)?.groupValues?.get(1)
@@ -579,12 +684,20 @@ class SoftwareUpdateManager private constructor(context: Context) {
                     channel = RELEASE_CHANNEL.find(body)?.groupValues?.get(1)?.lowercase()
                         ?: if (release.optBoolean("prerelease")) "beta" else "stable",
                     isLatest = false,
+                    deltaUrl = deltaUrl,
                 )
             }
             if (parsed.isEmpty()) throw IOException("No published launcher APK releases were found")
 
-            val highestCode = parsed.maxOf { it.versionCode }
-            return parsed
+            val selectedChannel = mutableState.value.updateChannel
+            val channelReleases = parsed.filter { release ->
+                release.channel == selectedChannel ||
+                    (selectedChannel == "stable" && release.channel == "stable")
+            }
+            if (channelReleases.isEmpty()) throw IOException("No $selectedChannel launcher releases were found")
+
+            val highestCode = channelReleases.maxOf { it.versionCode }
+            return channelReleases
                 .sortedWith(compareByDescending<LauncherUpdate> { it.versionCode }.thenByDescending { it.isLatest })
                 .map { release ->
                     release.copy(isLatest = release.versionCode == highestCode)
@@ -622,9 +735,11 @@ class SoftwareUpdateManager private constructor(context: Context) {
             Log.w(TAG, "Could not delete cached launcher update APK: ${apkFile.absolutePath}")
             return
         }
+        patchFile.delete()
         preferences.edit()
             .remove(KEY_DOWNLOAD_ID)
             .remove(KEY_DOWNLOAD_VERSION_CODE)
+            .remove(KEY_DOWNLOAD_IS_DELTA)
             .apply()
         mutableState.value = mutableState.value.copy(
             isDownloading = false,
@@ -664,7 +779,12 @@ class SoftwareUpdateManager private constructor(context: Context) {
         private const val KEY_DOWNLOAD_ID = "download_id"
         private const val KEY_DOWNLOAD_VERSION_CODE = "download_version_code"
         private const val KEY_LAST_UPDATE_CHECK = "last_update_check"
+        private const val KEY_UPDATE_CHANNEL = "update_channel"
+        private const val KEY_WIFI_ONLY = "download_wifi_only"
+        private const val KEY_CHARGING_ONLY = "download_charging_only"
+        private const val KEY_DOWNLOAD_IS_DELTA = "download_is_delta"
         private const val APK_FILE_NAME = "shashwat-launcher-update.apk"
+        private const val PATCH_FILE_NAME = "shashwat-launcher-update.bsdiff"
         private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
         const val ACTION_UPDATE_INSTALL_STATUS = "app.lawnchair.update.INSTALL_STATUS"
         private const val INVALID_DOWNLOAD_ID = -1L

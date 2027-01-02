@@ -1,46 +1,57 @@
+<div align="center">
+  <h1>🚀 Shashwat Launcher v1.0</h1>
+  <p><b>A fast, clean, and deeply customizable Pixel-inspired Android Launcher.</b></p>
+
+  <p>
+    <code>🏷️ Version: v1.0</code> &nbsp;•&nbsp;
+    <code>🤖 Android: 12+</code> &nbsp;•&nbsp;
+    <code>👨‍💻 By: Shashwat Mishra</code>
+  </p>
+</div>
+
+<hr>
+
 > [!IMPORTANT]  
-> For a deep dive into what's new, see [the release announcement](https://lawnchair.app/blog/lawnchair-16).
+> **Please back up your home screen layout before installing or updating.** Due to system restrictions on newer Android versions (Android 14+), certain advanced gestures or system actions may require Accessibility permissions or Shizuku to function properly.
 
-> [!WARNING]  
-> [Recent changes to the Google app](<https://www.androidpolice.com/google-discover-broken-third-party-launchers-intentional/>) have broken Google Discover integration in third-party launchers, which includes Lawnchair. Currently, downgrading the Google app is the only known workaround.
+### ✨ Highlights & New Features
 
-Lawnchair 16 Beta 1 is here! Based on Launcher3 from Android 16, this release brings a UI redesign, numerous long-requested features, and experimental QuickSwitch support on Android 15 to 16.
+<table>
+  <tr>
+    <td><b>🎨 Material 3 Design</b></td>
+    <td>Clean, adaptive UI with dynamic colors, background blur, and smooth flagship-grade animations.</td>
+  </tr>
+  <tr>
+    <td><b>🔄 In-App Updater</b></td>
+    <td>Built-in software update checker with support for version rollbacks and downgrades.</td>
+  </tr>
+  <tr>
+    <td><b>🔒 App Lock & Privacy</b></td>
+    <td>Hide and lock sensitive apps directly from the App Drawer for enhanced privacy.</td>
+  </tr>
+  <tr>
+    <td><b>👆 Custom Gestures</b></td>
+    <td>Double-tap to sleep, individual icon swipe actions, and multi-page customizable Dock.</td>
+  </tr>
+  <tr>
+    <td><b>🎭 Icon Customization</b></td>
+    <td>15+ custom icon shapes, third-party icon packs, and dynamic Material You themed icons.</td>
+  </tr>
+</table>
 
-This release includes the following improvements:
+<br>
 
-* **Visual and layout changes**
-    * Material 3 Expressive throughout the launcher
-    * Google Sans Flex as the default font
-    * Adaptive layouts for tablets and foldables
-    * Background blur (Android 12+, [requires device support](https://source.android.com/docs/core/display/window-blurs#turn-window-blur-on-and-off))
-* **Dock**
-    * Added additional grid and color customizations
-    * Added a preview when editing settings
-    * Added support for multiple pages
-    * Added support for an additional row
-    * Added additional Dock search providers
-* **App drawer**
-    * Added support for app suggestions without root
-    * Improved performance when creating, editing, and reordering folders
-    * Improved performance when searching
-* **Icon customization**
-    * Added 10+ icon shapes
-    * Added support for changing folder icons separately
-    * Fixed crash when editing icons of work profile apps
-    * Redesigned themed icons to improve usability and consistency
-    * Restored icon badges in work profile and private space
-* **Actions and gestures**
-    * Added support for two-finger swipe gestures
-    * Added icon swipe gestures, with four configurable directions
-    * Added support for Cover mode in folders
-* **Other changes**
-    * Added flashlight and onboarding providers in At a Glance
-    * Expanded haptic feedback support
+<details>
+  <summary><b>📋 Click to view Installation & Downgrade Instructions</b></summary>
+  <br>
+  <ul>
+    <li><b>Fresh Install / Update:</b> Download the signed APK from the <b>Assets</b> section below and install it normally.</li>
+    <li><b>Downgrading:</b> Android does not allow installing an older version directly over a newer one. Uninstall the current version first (after backing up settings), then install the older APK.</li>
+  </ul>
+</details>
 
-This release also includes performance improvements, miscellaneous bug fixes and additions, and updated translations.
+<hr>
 
-Thanks to our new contributors as well: @AnkitK-NITB, @VBansal99, @Z6K57P, @Exaper, @strangr, @noahpro99, @Mattwmaster58, @wellorbetter, @maxrios, @SARRAF-5757, @Julian-Florez, @nikitawootten, @LuMarans30, @JamzumSum, @x-JOC, @abgolor, @brghena, @mvanhorn, @pvolkov, @MuonChaser, @alesimula, @nullbytepl, @JediRhymeTrix, @nyxiereal, @wized2, @zamyatinmn, @foXaCe, @dperezruanova, @jetersen, @R05P0, @caizhixing, @defsix, @steven-ahfu, @JaxonWright, @SEED264, @Longbatman09, @steinyanaa, @tobiasge, @ibrahim-iqbal, @CherryPerry, @augnustin, @brm-src, @sanicki, @burdulixda, @alicodezx, @Idogun-Success-Omokhagbor, @mihcox
-
-[Donate on Open Collective](https://opencollective.com/lawnchair)
-
-Full changelog: https://github.com/LawnchairLauncher/lawnchair/compare/v15.0.0-beta3.0...v16.0.0-beta1.0
+<div align="center">
+  <p>Crafted with ❤️ by <b>Shashwat Mishra</b></p>
+</div>

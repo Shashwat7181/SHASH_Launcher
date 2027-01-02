@@ -33,10 +33,13 @@ on:
 jobs:
   build-release-apk:
     runs-on: ubuntu-latest
+    outputs:
+      version_code: ${{ steps.version.outputs.version_code }}
     if: endsWith(github.ref, '-alpha') || endsWith(github.ref, '-beta') || endsWith(github.ref, '-rc') || endsWith(github.ref, '-stable')
     permissions:
       id-token: write
       attestations: write
+      contents: read
     steps:
       - uses: actions/checkout@v7
         with:
@@ -46,6 +49,23 @@ jobs:
           distribution: 'zulu'
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
+      - name: Select monotonic release version code
+        id: version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          latest_body="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq 'map(select(.draft == false) | .body // "")[]')"
+          previous_code="$(printf '%s\n' "$latest_body" | sed -nE 's/^Version code: ([0-9]+)$/\1/p' | sort -n | tail -n 1)"
+          previous_code="${previous_code:-0}"
+          version_code="$GITHUB_RUN_NUMBER"
+          if (( version_code <= previous_code )); then
+            version_code=$((previous_code + 1))
+          fi
+          echo "LAUNCHER_VERSION_CODE=$version_code" >> "$GITHUB_ENV"
+          echo "version_code=$version_code" >> "$GITHUB_OUTPUT"
       - name: Write sign info
         id: sign-release-apk
         if: github.repository_owner == 'LawnchairLauncher'
@@ -89,7 +109,7 @@ jobs:
         shell: bash
         env:
           CHANNEL: ${{ github.event.inputs.channel }}
-          VERSION_CODE: ${{ github.run_number }}
+          VERSION_CODE: ${{ needs.build-release-apk.outputs.version_code }}
         run: |
           {
             printf 'Version code: %s\n' "$VERSION_CODE"

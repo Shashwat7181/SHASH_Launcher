@@ -1211,6 +1211,15 @@
     <string name="software_update_shizuku_required">Silent install is unavailable. Install Shizuku and grant it permission, or allow Android package installation.</string>
     <string name="software_update_reinstall">Reinstall this build</string>
     <string name="software_update_no_previous_build">No previous build is available for downgrade.</string>
+    <string name="software_update_channel">Update channel</string>
+    <string name="software_update_channel_value">Channel: %1$s</string>
+    <string name="software_update_wifi_only">Download on Wi-Fi only</string>
+    <string name="software_update_wifi_only_enabled">Wi-Fi only enabled</string>
+    <string name="software_update_charging_only">Download while charging only</string>
+    <string name="software_update_charging_only_enabled">Charging only enabled</string>
+    <string name="software_update_waiting_for_wifi">Waiting for an unmetered Wi-Fi connection.</string>
+    <string name="software_update_waiting_for_charging">Waiting until the device is charging.</string>
+    <string name="software_update_delta_failed">Delta update could not be applied. Downloading the full APK may be required.</string>
     <string name="admin_control_sync">Admin Control &amp; Sync</string>
     <string name="admin_sync_now">Sync Now</string>
     <string name="admin_syncing">Syncing admin configuration…</string>

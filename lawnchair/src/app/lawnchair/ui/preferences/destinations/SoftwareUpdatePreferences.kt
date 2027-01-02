@@ -142,6 +142,33 @@ fun SoftwareUpdatePreferences(
                     },
                     onClick = { manager.checkForUpdates() },
                 )
+                ClickablePreference(
+                    label = stringResource(R.string.software_update_channel),
+                    subtitle = state.updateChannel.replaceFirstChar { it.titlecase() },
+                    onClick = {
+                        val channels = listOf("stable", "beta", "alpha", "nightly")
+                        val next = channels[(channels.indexOf(state.updateChannel) + 1) % channels.size]
+                        manager.setUpdateChannel(next)
+                    },
+                )
+                ClickablePreference(
+                    label = stringResource(R.string.software_update_wifi_only),
+                    subtitle = if (state.wifiOnly) {
+                        stringResource(R.string.software_update_wifi_only_enabled)
+                    } else {
+                        "Off"
+                    },
+                    onClick = { manager.setWifiOnly(!state.wifiOnly) },
+                )
+                ClickablePreference(
+                    label = stringResource(R.string.software_update_charging_only),
+                    subtitle = if (state.chargingOnly) {
+                        stringResource(R.string.software_update_charging_only_enabled)
+                    } else {
+                        "Off"
+                    },
+                    onClick = { manager.setChargingOnly(!state.chargingOnly) },
+                )
             }
 
             state.update?.let { update ->
