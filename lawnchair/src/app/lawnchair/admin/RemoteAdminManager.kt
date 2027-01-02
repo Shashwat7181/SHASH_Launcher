@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.json.JSONArray
 import org.json.JSONObject
 
 data class RemoteAdminState(
@@ -60,6 +61,7 @@ data class RemoteAdminState(
     val targetChannel: String = "stable",
     val minimumAndroidSdk: Int? = null,
     val targetVersionCode: Long? = null,
+    val targetInstallHashes: Set<String> = emptySet(),
     val scheduledActivationAt: String = "",
     val configVersion: Long = 1L,
     val maintenancePinOverride: Boolean = false,
@@ -127,6 +129,7 @@ class RemoteAdminManager private constructor(context: Context) {
                     .putString(KEY_TARGET_CHANNEL, updated.targetChannel)
                     .putInt(KEY_MINIMUM_ANDROID_SDK, updated.minimumAndroidSdk ?: -1)
                     .putLong(KEY_TARGET_VERSION_CODE, updated.targetVersionCode ?: -1L)
+                    .putString(KEY_TARGET_INSTALL_HASHES, updated.targetInstallHashes.sorted().joinToString(","))
                     .putString(KEY_SCHEDULED_ACTIVATION_AT, updated.scheduledActivationAt)
                     .putLong(KEY_CONFIG_VERSION, updated.configVersion)
                     .putBoolean(KEY_MAINTENANCE_PIN_OVERRIDE, false)
@@ -190,6 +193,11 @@ class RemoteAdminManager private constructor(context: Context) {
                 .takeIf { it >= 0 },
             targetVersionCode = preferences.getLong(KEY_TARGET_VERSION_CODE, -1L)
                 .takeIf { it >= 0L },
+            targetInstallHashes = preferences.getString(KEY_TARGET_INSTALL_HASHES, "")
+                .orEmpty()
+                .split(',')
+                .filter(String::isNotBlank)
+                .toSet(),
             scheduledActivationAt = preferences.getString(KEY_SCHEDULED_ACTIVATION_AT, "").orEmpty(),
             configVersion = preferences.getLong(KEY_CONFIG_VERSION, 1L),
             maintenancePinOverride = preferences.getBoolean(KEY_MAINTENANCE_PIN_OVERRIDE, false),
@@ -203,7 +211,7 @@ class RemoteAdminManager private constructor(context: Context) {
             "?select=id,admin_notice,force_wallpaper_url,maintenance_lock,maintenance_pin_hash," +
             "minimum_version_code,stable_version_code,beta_enabled,announcement," +
             "emergency_kill_switch,rollout_percentage,target_channel,minimum_android_sdk," +
-            "target_version_code,scheduled_activation_at,config_version&id=eq.launcher&limit=1"
+            "target_version_code,target_install_hashes,scheduled_activation_at,config_version&id=eq.launcher&limit=1"
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = NETWORK_TIMEOUT_MS
@@ -242,6 +250,8 @@ class RemoteAdminManager private constructor(context: Context) {
                     ?.takeIf { it != JSONObject.NULL }?.toString()?.toIntOrNull(),
                 targetVersionCode = json.opt("target_version_code")
                     ?.takeIf { it != JSONObject.NULL }?.toString()?.toLongOrNull(),
+                targetInstallHashes = json.optJSONArray("target_install_hashes")
+                    .toStringSet(),
                 scheduledActivationAt = json.optString("scheduled_activation_at").trim(),
                 configVersion = json.optLong("config_version", 1L),
             )
@@ -368,6 +378,7 @@ class RemoteAdminManager private constructor(context: Context) {
         private const val KEY_TARGET_CHANNEL = "target_channel"
         private const val KEY_MINIMUM_ANDROID_SDK = "minimum_android_sdk"
         private const val KEY_TARGET_VERSION_CODE = "target_version_code"
+        private const val KEY_TARGET_INSTALL_HASHES = "target_install_hashes"
         private const val KEY_SCHEDULED_ACTIVATION_AT = "scheduled_activation_at"
         private const val KEY_CONFIG_VERSION = "config_version"
         private const val KEY_LAST_SYNCED_AT = "last_synced_at"
@@ -384,5 +395,12 @@ class RemoteAdminManager private constructor(context: Context) {
         fun getInstance(context: Context): RemoteAdminManager = instance ?: synchronized(this) {
             instance ?: RemoteAdminManager(context).also { instance = it }
         }
+    }
+
+    private fun JSONArray?.toStringSet(): Set<String> {
+        if (this == null) return emptySet()
+        return (0 until length())
+            .mapNotNull { index -> optString(index).takeIf(String::isNotBlank) }
+            .toSet()
     }
 }

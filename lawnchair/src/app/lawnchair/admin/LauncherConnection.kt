@@ -5,6 +5,7 @@ import android.os.Build
 import com.android.launcher3.BuildConfig
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,14 +19,14 @@ object LauncherConnection {
     private const val KEY_INSTALL_ID = "install_id"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    fun installIdHash(context: Context): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(installId(context).toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+
     fun reportConnection(context: Context): Job = scope.launch {
         val appContext = context.applicationContext
-        val preferences = appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
-        var installId = preferences.getString(KEY_INSTALL_ID, null)
-        if (installId.isNullOrBlank()) {
-            installId = UUID.randomUUID().toString()
-            preferences.edit().putString(KEY_INSTALL_ID, installId).apply()
-        }
+        val installId = installId(appContext)
 
         val payload = JSONObject()
             .put("install_id", installId)
@@ -59,5 +60,16 @@ object LauncherConnection {
         } finally {
             connection.disconnect()
         }
+    }
+
+    @Synchronized
+    private fun installId(context: Context): String {
+        val preferences = context.applicationContext
+            .getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+        return preferences.getString(KEY_INSTALL_ID, null)
+            ?.takeIf(String::isNotBlank)
+            ?: UUID.randomUUID().toString().also {
+                preferences.edit().putString(KEY_INSTALL_ID, it).apply()
+            }
     }
 }

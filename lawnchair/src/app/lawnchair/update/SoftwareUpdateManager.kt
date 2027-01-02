@@ -39,6 +39,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import androidx.core.content.getSystemService
+import app.lawnchair.admin.LauncherConnection
 import app.lawnchair.admin.RemoteAdminManager
 import com.android.launcher3.BuildConfig
 import java.io.ByteArrayOutputStream
@@ -157,6 +158,17 @@ class SoftwareUpdateManager private constructor(context: Context) {
                 mutableState.value = mutableState.value.copy(
                     isChecking = false,
                     message = "Updates are temporarily disabled by the administrator.",
+                )
+                return@launch
+            }
+            if (adminState.targetInstallHashes.isNotEmpty() &&
+                LauncherConnection.installIdHash(appContext) !in adminState.targetInstallHashes
+            ) {
+                mutableState.value = mutableState.value.copy(
+                    isChecking = false,
+                    update = null,
+                    releases = emptyList(),
+                    message = "This installation is not in the administrator's update audience.",
                 )
                 return@launch
             }
