@@ -535,7 +535,7 @@ class SoftwareUpdateManager private constructor(context: Context) {
         val network = connectivityManager.activeNetwork ?: return false
         val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
         return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-            !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_METERED)
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
     }
 
     private fun isCharging(): Boolean {
